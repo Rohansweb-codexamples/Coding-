@@ -54,8 +54,10 @@ export const SPRITES = {
   'worker-elf-6': { label: 'Workshop elf 6', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-6-front.svg' },
   'tree-elf': { label: 'Tree workshop elf', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmasgames/main/public/google-santa-village/tree-elf.svg' },
   'reindeer-real': { label: 'Reindeer', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/01-reindeer.png' },
+  'google-reindeer-1': { label: 'Tracker reindeer 1', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/demoscene/img/easteregg-wrangler-reindeer1-1.svg' },
+  'google-reindeer-2': { label: 'Tracker reindeer 2', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/demoscene/img/easteregg-wrangler-reindeer2-1.svg' },
   'rudolph': { label: 'Rudolph', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/rudolph.svg' },
-  'sleigh': { label: 'Santa’s sleigh', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/sleigh-empty.svg' },
+  'sleigh': { label: 'Santa’s sleigh', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/img/sleigh/sleigh-s-santa.svg' },
   santa: {
     label: 'Santa',
     group: 'Christmas',
