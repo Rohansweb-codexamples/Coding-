@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import AssetPicker from './AssetPicker.jsx'
+import LibraryModal from './LibraryModal.jsx'
 import UploadButton from './UploadButton.jsx'
 import { soundLabel } from './assets.js'
 import { SOUNDS, isSynthSound, startSynth } from './sounds.js'
@@ -54,7 +55,7 @@ export default function SoundPanel({ sprite, assets, onChange, onUpload }) {
       </div>
 
       {picking && (
-        <div className="asset-panel__picker">
+        <LibraryModal title="Sound library" onClose={() => setPicking(false)}>
           <AssetPicker
             mode="sounds"
             assets={assets}
@@ -62,7 +63,7 @@ export default function SoundPanel({ sprite, assets, onChange, onUpload }) {
             lead="Click a sound to hear it and add it to this sprite."
             onPick={addSound}
           />
-        </div>
+        </LibraryModal>
       )}
 
       {sounds.length === 0 ? (
