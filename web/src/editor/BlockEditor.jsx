@@ -5,7 +5,7 @@ import { codeFor, generatePrograms } from './generators.js'
 
 const EMPTY_STATE = { blocks: { languageVersion: 0, blocks: [] } }
 
-export default function BlockEditor({ initialState, onChange, onReady, onClose }) {
+export default function BlockEditor({ initialState, onChange, onReady, onClose, onVariablesChange }) {
   const hostRef = useRef(null)
   const workspaceRef = useRef(null)
 
@@ -55,6 +55,7 @@ export default function BlockEditor({ initialState, onChange, onReady, onClose }
       getState: () => Blockly.serialization.workspaces.save(workspace),
       getCode: () => codeFor(workspace),
       getPrograms: () => generatePrograms(workspace),
+      getVariables: () => workspace.getAllVariables().map((variable) => variable.name),
       replaceState: (next) => {
         Blockly.serialization.workspaces.load(next || EMPTY_STATE, workspace)
         workspace.scrollCenter()
@@ -74,6 +75,7 @@ export default function BlockEditor({ initialState, onChange, onReady, onClose }
         workspace.scrollCenter()
       },
     }
+    if (onVariablesChange) onVariablesChange(api.getVariables())
     if (onReady) onReady(api)
 
     let timer = 0
@@ -82,6 +84,7 @@ export default function BlockEditor({ initialState, onChange, onReady, onClose }
       clearTimeout(timer)
       timer = setTimeout(() => {
         if (onChange) onChange(api.getState(), api.getCode())
+        if (onVariablesChange) onVariablesChange(api.getVariables())
       }, 300)
     }
     workspace.addChangeListener(listener)
