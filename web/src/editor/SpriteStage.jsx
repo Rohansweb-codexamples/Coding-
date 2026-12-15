@@ -182,8 +182,8 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
         ))}
 
         {!snap.ready && <div className="stage-loading">Loading dance moves…</div>}
-        {overlay}
       </div>
+      {overlay}
     </div>
   )
 }
