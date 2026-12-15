@@ -690,6 +690,8 @@ a {
 
 .sprite {
   position: absolute;
+  cursor: grab;
+  touch-action: none;
   width: 0;
   height: 0;
   transform-origin: bottom center;
@@ -697,8 +699,13 @@ a {
   will-change: transform, left, bottom;
 }
 
+.sprite:active {
+  cursor: grabbing;
+}
+
 .sprite canvas {
   position: absolute;
+  pointer-events: none;
   display: block;
 }
 
