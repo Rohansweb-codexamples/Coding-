@@ -2371,3 +2371,16 @@ a {
   .share-header { align-items: flex-start; flex-direction: column; }
   .share-stage-panel .stage { width: calc(100% - 16px); margin: 8px; }
 }
+
+
+.variable-monitors .variable-monitor--toggle {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.variable-monitor--toggle input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #15985c;
+  cursor: pointer;
+}
