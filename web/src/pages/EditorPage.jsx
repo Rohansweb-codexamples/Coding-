@@ -407,6 +407,17 @@ export default function EditorPage() {
           maxLength={80}
         />
         <div className="topbar__actions">
+          <Link to={`/view/${id}`} target="_blank" rel="noreferrer" className="btn btn--ghost">View project</Link>
+          <button type="button" className="btn btn--ghost" onClick={async () => {
+            const shareUrl = new URL(`/view/${id}`, window.location.origin).href
+            try {
+              await navigator.clipboard.writeText(shareUrl)
+              setStatus('shared')
+              window.setTimeout(() => setStatus((current) => current === 'shared' ? 'saved' : current), 1800)
+            } catch {
+              window.prompt('Copy this project link', shareUrl)
+            }
+          }}>Share link</button>
           <Link to="/projects" className="btn btn--ghost editor-projects-link">Projects</Link>
           <span className={`save-state save-state--${status}`}>{saveLabel}</span>
           <button type="button" className="btn btn--ghost" onClick={stop}>
@@ -551,14 +562,14 @@ export default function EditorPage() {
               onSelect={selectSprite}
               onPositionChange={(spriteId, position) => patchSprite(spriteId, position)}
               playMode={isFullscreen}
+              overlay={visibleVariables.length > 0 ? (
+                <div className="variable-monitors" aria-label="Visible variables">
+                  {visibleVariables.map((key) => (
+                    <div className="variable-monitor" key={key}><span>{key}</span><strong>{String(snap.vars?.[key] ?? 0)}</strong></div>
+                  ))}
+                </div>
+              ) : null}
             />
-            {visibleVariables.length > 0 && (
-              <div className="variable-monitors" aria-label="Visible variables">
-                {visibleVariables.map((key) => (
-                  <div className="variable-monitor" key={key}><span>{key}</span><strong>{String(snap.vars?.[key] ?? 0)}</strong></div>
-                ))}
-              </div>
-            )}
             <div className="sprite-strip">
               <span className="sprite-strip__name">{sprite ? sprite.name : 'No sprite'}</span>
               {liveSprite && (
