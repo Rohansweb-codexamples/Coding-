@@ -33,6 +33,9 @@ export default function EditorPage() {
   const [selectedId, setSelectedId] = useState(null)
   const [code, setCode] = useState('')
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [publishedUrl, setPublishedUrl] = useState('')
+  const [publishMessage, setPublishMessage] = useState('')
+  const [publishing, setPublishing] = useState(false)
   const [availableVariables, setAvailableVariables] = useState([])
   const [visibleVariables, setVisibleVariables] = useState(() => {
     try { return JSON.parse(localStorage.getItem(`elfcode:variables:${id}`) || '[]') } catch { return [] }
@@ -352,6 +355,35 @@ export default function EditorPage() {
     enterFullscreen()
   }
 
+  const publishProject = async () => {
+    if (publishing) return
+    setPublishing(true)
+    setPublishMessage('')
+    try {
+      await persistRef.current()
+      const latest = projectRef.current || project
+      if (!latest) throw new Error('The project is not ready yet.')
+      const shareUrl = new URL(`/view/${id}`, window.location.origin)
+      shareUrl.hash = `share=${await encodeShareProject(latest)}`
+      setPublishedUrl(shareUrl.href)
+      setPublishMessage('Your project is published. Anyone with this link can play it.')
+    } catch (cause) {
+      setRunError(cause.message || 'Could not publish this project.')
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  const copyPublishedLink = async () => {
+    if (!publishedUrl) return
+    try {
+      await navigator.clipboard.writeText(publishedUrl)
+      setPublishMessage('Link copied. Share it with anyone!')
+    } catch {
+      setPublishMessage('Select and copy the link below.')
+    }
+  }
+
   const insertSnippet = (snippet) => {
     if (editorRef.current) editorRef.current.appendSnippet(snippet)
   }
@@ -407,23 +439,9 @@ export default function EditorPage() {
           maxLength={80}
         />
         <div className="topbar__actions">
-          <Link to={`/view/${id}`} target="_blank" rel="noreferrer" className="btn btn--ghost">View project</Link>
-          <button type="button" className="btn btn--ghost" onClick={async () => {
-            try {
-              await persistRef.current()
-              const latest = projectRef.current || project
-              const shareUrl = new URL(`/view/${id}`, window.location.origin)
-              shareUrl.hash = `share=${await encodeShareProject(latest)}`
-              try {
-                await navigator.clipboard.writeText(shareUrl.href)
-                window.dispatchEvent(new CustomEvent('elfcode:share-copied'))
-              } catch {
-                window.prompt('Copy this view-only project link', shareUrl.href)
-              }
-            } catch (cause) {
-              setRunError(cause.message || 'Could not create the project link.')
-            }
-          }}>Share view-only link</button>
+          <button type="button" className="btn btn--primary publish-button" onClick={publishProject} disabled={publishing || !project}>
+            {publishing ? 'Publishing…' : publishedUrl ? 'Published' : 'Publish'}
+          </button>
           <Link to="/projects" className="btn btn--ghost editor-projects-link">Projects</Link>
           <span className={`save-state save-state--${status}`}>{saveLabel}</span>
           <button type="button" className="btn btn--ghost" onClick={stop}>
@@ -434,6 +452,19 @@ export default function EditorPage() {
           </button>
         </div>
       </header>
+
+      {publishedUrl && (
+        <section className="publish-panel" aria-label="Published project link">
+          <div className="publish-panel__copy">
+            <strong>Your project is live</strong>
+            <span>{publishMessage || 'Anyone with this link can play your project. Editing stays private.'}</span>
+          </div>
+          <input aria-label="Published project link" readOnly value={publishedUrl} onFocus={(event) => event.target.select()} />
+          <button type="button" className="btn btn--primary" onClick={copyPublishedLink}>Copy link</button>
+          <a className="btn btn--ghost" href={publishedUrl} target="_blank" rel="noreferrer">Open</a>
+          <button type="button" className="btn btn--ghost" onClick={() => { setPublishedUrl(''); setPublishMessage('') }}>Close</button>
+        </section>
+      )}
 
       <div className="editor-body">
         <div className="editor-left">
