@@ -23,7 +23,11 @@ export default function ProjectsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [search, setSearch] = useState('')
   const navigate = useNavigate()
+  const visibleProjects = projects.filter((project) =>
+    project.name.toLowerCase().includes(search.trim().toLowerCase()),
+  )
 
   const demo = useMemo(() => new Runtime({}), [])
   useEffect(() => {
@@ -148,7 +152,16 @@ export default function ProjectsPage() {
         <section className="projects__list">
           <div className="section-head">
             <h2>Your projects</h2>
-            <span className="muted">{projects.length} saved</span>
+            <div className="projects-tools">
+              <input
+                className="project-search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Find a project…"
+                aria-label="Find a project"
+              />
+              <span className="muted">{projects.length} saved</span>
+            </div>
           </div>
 
           {loading ? (
@@ -160,9 +173,11 @@ export default function ProjectsPage() {
                 Create my first project
               </button>
             </div>
+          ) : visibleProjects.length === 0 ? (
+            <div className="empty">No projects match “{search}”.</div>
           ) : (
             <div className="project-grid">
-              {projects.map((project) => (
+              {visibleProjects.map((project) => (
                 <Link key={project.id} to={`/project/${project.id}`} className="project-card">
                   <div className="project-card__head">
                     <span className="chip">{project.blockCount} blocks</span>
