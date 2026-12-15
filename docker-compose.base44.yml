@@ -1,0 +1,60 @@
+name: elfcode
+
+services:
+  api:
+    image: node:22-bookworm-slim
+    working_dir: /app/server
+    volumes:
+      - ${BASE44_PROJECT_ROOT}:/app
+      - api_node_modules:/app/server/node_modules
+      - elfcode_data:/data
+    environment:
+      - PORT=8000
+      - DATA_DIR=/data
+      - BASE44_PREVIEW_MODE
+    command: ["sh", "-ec", "npm ci --no-audit --no-fund && exec node --watch src/index.js"]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 45s
+    restart: on-failure
+
+  web:
+    image: node:22-bookworm-slim
+    working_dir: /app/web
+    ports:
+      - "3000:5173"
+    volumes:
+      - ${BASE44_PROJECT_ROOT}:/app
+      - web_node_modules:/app/web/node_modules
+    environment:
+      - BASE44_PREVIEW_MODE
+      - BASE44_PUBLIC_HOST_SUFFIX
+      - BASE44_SANDBOX_HOST_DOMAIN
+      - API_PROXY_TARGET=http://api:8000
+    command: ["sh", "-ec", "npm ci --no-audit --no-fund && exec npm run dev -- --host 0.0.0.0 --port 5173"]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 75s
+    restart: on-failure
+
+volumes:
+  api_node_modules:
+  web_node_modules:
+  elfcode_data:

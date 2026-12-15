@@ -1,0 +1,460 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { getProject, updateProject } from '../api.js'
+import { Runtime } from '../editor/runtime.js'
+import SpriteStage from '../editor/SpriteStage.jsx'
+import BlockEditor from '../editor/BlockEditor.jsx'
+import TutorialPanel from '../editor/TutorialPanel.jsx'
+import SpritePanel from '../editor/SpritePanel.jsx'
+import CostumePanel from '../editor/CostumePanel.jsx'
+import SoundPanel from '../editor/SoundPanel.jsx'
+import BackdropPanel from '../editor/BackdropPanel.jsx'
+import { setAssetSource, setBlockScope } from '../editor/blocks.js'
+import { newSprite, normalizeProject, uniqueName } from '../editor/model.js'
+import { programsFromState } from '../editor/compile.js'
+import { DEFAULT_SPRITE } from '../editor/sprites.js'
+
+const TABS = [
+  { id: 'code', label: 'Code' },
+  { id: 'costumes', label: 'Costumes' },
+  { id: 'sounds', label: 'Sounds' },
+  { id: 'backdrops', label: 'Backdrops' },
+]
+
+export default function EditorPage() {
+  const { id } = useParams()
+  const [project, setProject] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [name, setName] = useState('')
+  const [status, setStatus] = useState('saved')
+  const [tab, setTab] = useState('code')
+  const [showCode, setShowCode] = useState(false)
+  const [runError, setRunError] = useState('')
+  const [selectedId, setSelectedId] = useState(null)
+  const [code, setCode] = useState('')
+
+  const editorRef = useRef(null)
+  const nameRef = useRef('')
+  const projectRef = useRef(null)
+  const saveTimer = useRef(0)
+
+  const runtime = useMemo(
+    () =>
+      new Runtime({
+        onError: (error) => setRunError(error && error.message ? error.message : String(error)),
+      }),
+    [],
+  )
+
+  const [snap, setSnap] = useState(() => runtime.snapshot())
+  useEffect(() => runtime.subscribe(setSnap), [runtime])
+  useEffect(() => () => runtime.dispose(), [runtime])
+
+  projectRef.current = project
+
+  useEffect(() => {
+    let alive = true
+    setProject(null)
+    getProject(id)
+      .then((loaded) => {
+        if (!alive) return
+        const next = normalizeProject(loaded)
+        setProject(next)
+        setName(next.name)
+        nameRef.current = next.name
+        setSelectedId(next.sprites[0].id)
+        runtime.setAssets(next.assets)
+        runtime.syncSprites(next.sprites, next.backdrop)
+      })
+      .catch((cause) => {
+        if (alive) setLoadError(cause.message)
+      })
+    return () => {
+      alive = false
+    }
+  }, [id, runtime])
+
+  const sprite = useMemo(() => {
+    if (!project) return null
+    return project.sprites.find((entry) => entry.id === selectedId) || project.sprites[0] || null
+  }, [project, selectedId])
+
+  // Keep the block dropdowns and the stage in step with the project.
+  useEffect(() => {
+    if (!project) return
+    const current = project.sprites.find((entry) => entry.id === selectedId) || project.sprites[0]
+    setAssetSource(() => project.assets)
+    setBlockScope({
+      sprites: project.sprites.map((entry) => entry.name),
+      sounds: current ? current.sounds : [],
+      costumes: current ? current.costumes : [],
+      backdrops: project.backdrops,
+    })
+    runtime.syncSprites(project.sprites, project.backdrop)
+  }, [project, selectedId, runtime])
+
+  const persist = useCallback(async () => {
+    const current = projectRef.current
+    if (!current) return
+    const active = current.sprites.find((entry) => entry.id === selectedId) || current.sprites[0]
+    setStatus('saving')
+    try {
+      await updateProject(current.id, {
+        name: nameRef.current,
+        sprites: current.sprites,
+        backdrops: current.backdrops,
+        backdrop: current.backdrop,
+        assets: current.assets,
+        blocks: active ? active.blocks : undefined,
+      })
+      setStatus('saved')
+    } catch (cause) {
+      setStatus('error')
+      setRunError(cause.message)
+    }
+  }, [selectedId])
+
+  const persistRef = useRef(persist)
+  persistRef.current = persist
+
+  useEffect(() => () => clearTimeout(saveTimer.current), [])
+
+  const scheduleSave = useCallback(() => {
+    clearTimeout(saveTimer.current)
+    setStatus('unsaved')
+    saveTimer.current = setTimeout(() => persistRef.current(), 1000)
+  }, [])
+
+  const patchSprite = useCallback((spriteId, patch) => {
+    setProject((current) => {
+      if (!current) return current
+      return {
+        ...current,
+        sprites: current.sprites.map((entry) => (entry.id === spriteId ? { ...entry, ...patch } : entry)),
+      }
+    })
+    scheduleSave()
+  }, [scheduleSave])
+
+  const patchStage = useCallback((patch) => {
+    setProject((current) => (current ? { ...current, ...patch } : current))
+    scheduleSave()
+  }, [scheduleSave])
+
+  const setAssets = useCallback((assets) => {
+    setProject((current) => (current ? { ...current, assets } : current))
+    runtime.setAssets(assets)
+    scheduleSave()
+  }, [runtime, scheduleSave])
+
+  const handleChange = useCallback((spriteId) => (blocks, nextCode) => {
+    setProject((current) => {
+      if (!current) return current
+      return {
+        ...current,
+        sprites: current.sprites.map((entry) => (entry.id === spriteId ? { ...entry, blocks } : entry)),
+      }
+    })
+    if (typeof nextCode === 'string') setCode(nextCode)
+    scheduleSave()
+  }, [scheduleSave])
+
+  const handleName = (event) => {
+    setName(event.target.value)
+    nameRef.current = event.target.value
+    scheduleSave()
+  }
+
+  const selectSprite = (spriteId) => {
+    if (!spriteId || spriteId === selectedId) return
+    if (editorRef.current && sprite) {
+      const blocks = editorRef.current.getState()
+      patchSprite(sprite.id, { blocks })
+    }
+    setSelectedId(spriteId)
+  }
+
+  const addSprite = (costume = DEFAULT_SPRITE) => {
+    const current = projectRef.current
+    if (!current) return
+    const created = newSprite(uniqueName(current.sprites, 'Sprite'), costume)
+    setProject({ ...current, sprites: [...current.sprites, created] })
+    setSelectedId(created.id)
+    setTab('code')
+    scheduleSave()
+  }
+
+  const duplicateSprite = (spriteId) => {
+    const current = projectRef.current
+    if (!current) return
+    const source = current.sprites.find((entry) => entry.id === spriteId)
+    if (!source) return
+    const copy = {
+      ...source,
+      id: newSprite('tmp').id,
+      name: uniqueName(current.sprites, source.name.replace(/\d+$/, '') || 'Sprite'),
+      blocks: source.blocks ? JSON.parse(JSON.stringify(source.blocks)) : null,
+      costumes: [...source.costumes],
+      sounds: [...source.sounds],
+    }
+    setProject({ ...current, sprites: [...current.sprites, copy] })
+    setSelectedId(copy.id)
+    setTab('code')
+    scheduleSave()
+  }
+
+  const deleteSprite = (spriteId) => {
+    const current = projectRef.current
+    if (!current || current.sprites.length < 2) return
+    const next = current.sprites.filter((entry) => entry.id !== spriteId)
+    setProject({ ...current, sprites: next })
+    setSelectedId(next[0].id)
+    scheduleSave()
+  }
+
+  const run = () => {
+    setRunError('')
+    const current = projectRef.current
+    if (!current) return
+    const active = editorRef.current && sprite ? editorRef.current.getState() : null
+    const entries = current.sprites.map((entry) => ({
+      spriteId: entry.id,
+      programs: programsFromState(entry.id === (sprite && sprite.id) && active ? active : entry.blocks),
+    }))
+    runtime.run(entries)
+  }
+
+  const stop = () => runtime.stop()
+
+  const insertSnippet = (snippet) => {
+    if (editorRef.current) editorRef.current.appendSnippet(snippet)
+  }
+
+  const loadRoutine = (state) => {
+    if (editorRef.current) {
+      editorRef.current.replaceState(state)
+      setTab('code')
+    }
+  }
+
+  const saveLabel =
+    status === 'saving'
+      ? 'Saving…'
+      : status === 'saved'
+        ? 'All changes saved'
+        : status === 'error'
+          ? 'Could not save'
+          : 'Unsaved changes'
+
+  if (loadError) {
+    return (
+      <div className="page page--editor">
+        <div className="banner banner--error">
+          {loadError} — <Link to="/">back to projects</Link>
+        </div>
+      </div>
+    )
+  }
+
+  const liveSprite = sprite ? snap.sprites.find((entry) => entry.id === sprite.id) : null
+  const varEntries = Object.entries(snap.vars || {})
+
+  return (
+    <div className="page page--editor">
+      <header className="topbar">
+        <Link to="/" className="brand brand--small">
+          <span className="brand__mark" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="brand__name">Elfcode</span>
+        </Link>
+        <input
+          className="project-name"
+          value={name}
+          onChange={handleName}
+          onBlur={() => persistRef.current()}
+          aria-label="Project name"
+          maxLength={80}
+        />
+        <div className="topbar__actions">
+          <span className={`save-state save-state--${status}`}>{saveLabel}</span>
+          <button type="button" className="btn btn--ghost" onClick={stop}>
+            Stop
+          </button>
+          <button type="button" className="btn btn--primary" onClick={run}>
+            Run
+          </button>
+        </div>
+      </header>
+
+      <div className="editor-body">
+        <div className="editor-left">
+          <section className="panel tabs-panel">
+            <div className="tabs">
+              {TABS.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className={tab === entry.id ? 'tab tab--on' : 'tab'}
+                  onClick={() => setTab(entry.id)}
+                >
+                  {entry.label}
+                  {entry.id === 'costumes' && sprite && (
+                    <span className="tab__count">{sprite.costumes.length}</span>
+                  )}
+                  {entry.id === 'sounds' && sprite && <span className="tab__count">{sprite.sounds.length}</span>}
+                  {entry.id === 'backdrops' && (
+                    <span className="tab__count">{project ? project.backdrops.length : 0}</span>
+                  )}
+                </button>
+              ))}
+              <span className="tabs__spacer" />
+              {sprite && <span className="tabs__sprite">{sprite.name}</span>}
+              <button type="button" className="btn btn--tiny btn--ghost" onClick={() => setShowCode((value) => !value)}>
+                {showCode ? 'Hide code' : 'Show code'}
+              </button>
+            </div>
+
+            <div className={tab === 'code' ? 'tab-body tab-body--workspace' : 'tab-body'}>
+              {tab === 'code' && (
+                <div className="workspace-body">
+                  {project && sprite ? (
+                    <BlockEditor
+                      key={`${project.id}:${sprite.id}`}
+                      initialState={sprite.blocks}
+                      onChange={handleChange(sprite.id)}
+                      onReady={(api) => {
+                        editorRef.current = api
+                        setCode(api.getCode())
+                      }}
+                      onClose={() => {
+                        editorRef.current = null
+                      }}
+                    />
+                  ) : (
+                    <div className="workspace-loading">Opening project…</div>
+                  )}
+                </div>
+              )}
+              {tab === 'costumes' && sprite && project && (
+                <CostumePanel
+                  sprite={sprite}
+                  assets={project.assets}
+                  onChange={(patch) => patchSprite(sprite.id, patch)}
+                  onUpload={setAssets}
+                />
+              )}
+              {tab === 'sounds' && sprite && project && (
+                <SoundPanel
+                  sprite={sprite}
+                  assets={project.assets}
+                  onChange={(patch) => patchSprite(sprite.id, patch)}
+                  onUpload={setAssets}
+                />
+              )}
+              {tab === 'backdrops' && project && (
+                <BackdropPanel
+                  backdrops={project.backdrops}
+                  current={project.backdrop}
+                  assets={project.assets}
+                  onChange={patchStage}
+                  onUpload={setAssets}
+                />
+              )}
+            </div>
+          </section>
+
+          {showCode && (
+            <section className="panel code-panel">
+              <div className="panel__head">
+                <h2>Generated code</h2>
+                <span className="muted">read-only · this is what the blocks compile to</span>
+              </div>
+              <pre className="code-block">{code || '// this sprite has no blocks yet'}</pre>
+            </section>
+          )}
+        </div>
+
+        <aside className="editor-right">
+          <section className="panel stage-panel">
+            <div className="panel__head">
+              <h2>Stage</h2>
+              <div className="stage-actions">
+                <button
+                  type="button"
+                  className="stage-btn stage-btn--flag"
+                  onClick={run}
+                  title="Run the project"
+                  aria-label="Run the project"
+                />
+                <button
+                  type="button"
+                  className="stage-btn stage-btn--stop"
+                  onClick={stop}
+                  title="Stop"
+                  aria-label="Stop"
+                />
+                <button
+                  type="button"
+                  className={snap.mic ? 'stage-btn stage-btn--mic stage-btn--on' : 'stage-btn stage-btn--mic'}
+                  onClick={() => (snap.mic ? runtime.disableMic() : runtime.enableMic())}
+                  title={snap.mic ? 'Turn the microphone off' : 'Use the microphone for loudness'}
+                  aria-label="Microphone"
+                />
+              </div>
+            </div>
+            <SpriteStage runtime={runtime} selectedId={sprite ? sprite.id : null} onSelect={selectSprite} />
+            <div className="sprite-strip">
+              <span className="sprite-strip__name">{sprite ? sprite.name : 'No sprite'}</span>
+              {liveSprite && (
+                <>
+                  <span>x {Math.round(liveSprite.x)}</span>
+                  <span>y {Math.round(liveSprite.y)}</span>
+                  <span>size {Math.round(liveSprite.size)}%</span>
+                </>
+              )}
+              {varEntries.map(([key, value]) => (
+                <span key={key} className="sprite-strip__var">
+                  {key}: {String(value)}
+                </span>
+              ))}
+              {snap.music && <span className="sprite-strip__music">{snap.music}</span>}
+            </div>
+          </section>
+
+          <SpritePanel
+            sprites={project ? project.sprites : []}
+            selectedId={sprite ? sprite.id : null}
+            assets={project ? project.assets : []}
+            live={Object.fromEntries(snap.sprites.map((entry) => [entry.id, entry]))}
+            onSelect={selectSprite}
+            onAdd={addSprite}
+            onDuplicate={duplicateSprite}
+            onDelete={deleteSprite}
+            onRename={(spriteId, value) => patchSprite(spriteId, { name: value })}
+          />
+
+          <section className="panel tutorials-panel">
+            <div className="panel__head">
+              <h2>Tutorials</h2>
+            </div>
+            <div className="tab-body">
+              <TutorialPanel onInsert={insertSnippet} onLoadState={loadRoutine} />
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      {runError && (
+        <div className="toast" role="status">
+          <span>{runError}</span>
+          <button type="button" onClick={() => setRunError('')} aria-label="Dismiss">
+            Close
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
