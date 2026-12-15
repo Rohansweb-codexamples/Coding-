@@ -562,7 +562,7 @@ export const toolbox = {
   contents: [
     {
       kind: 'category',
-      name: 'Events',
+      name: '◉ Events',
       colour: COLORS.events,
       contents: [
         { kind: 'block', type: 'event_whenflagclicked' },
@@ -572,7 +572,7 @@ export const toolbox = {
     },
     {
       kind: 'category',
-      name: 'Motion',
+      name: '➤ Motion',
       colour: COLORS.motion,
       contents: [
         { kind: 'block', type: 'motion_movesteps', inputs: { STEPS: number(10) } },
@@ -594,7 +594,7 @@ export const toolbox = {
     },
     {
       kind: 'category',
-      name: 'Looks',
+      name: '✦ Looks',
       colour: COLORS.looks,
       contents: [
         { kind: 'block', type: 'looks_sayforsecs', inputs: { MESSAGE: word('Hello!'), SECS: number(2) } },
@@ -612,7 +612,7 @@ export const toolbox = {
     },
     {
       kind: 'category',
-      name: 'Sound',
+      name: '♫ Sound',
       colour: COLORS.sound,
       contents: [
         { kind: 'block', type: 'sound_play' },
@@ -624,7 +624,7 @@ export const toolbox = {
     },
     {
       kind: 'category',
-      name: 'Control',
+      name: '↻ Control',
       colour: COLORS.control,
       contents: [
         { kind: 'block', type: 'control_wait', inputs: { SECS: number(1) } },
@@ -641,7 +641,7 @@ export const toolbox = {
     },
     {
       kind: 'category',
-      name: 'Sensing',
+      name: '⌕ Sensing',
       colour: COLORS.sensing,
       contents: [
         { kind: 'block', type: 'sensing_keypressed' },
@@ -659,7 +659,7 @@ export const toolbox = {
     },
     {
       kind: 'category',
-      name: 'Operators',
+      name: '∑ Operators',
       colour: COLORS.operators,
       contents: [
         { kind: 'block', type: 'math_arithmetic', inputs: { A: number(1), B: number(1) } },
@@ -677,13 +677,13 @@ export const toolbox = {
     },
     {
       kind: 'category',
-      name: 'Variables',
+      name: '▤ Variables',
       colour: COLORS.variables,
       custom: 'VARIABLE',
     },
     {
       kind: 'category',
-      name: 'Dance',
+      name: '♬ Dance',
       colour: COLORS.dance,
       contents: [
         { kind: 'block', type: 'dance_move' },
