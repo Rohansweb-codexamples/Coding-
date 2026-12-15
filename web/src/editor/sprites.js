@@ -52,6 +52,15 @@ export const SPRITES = {
   'worker-elf-4': { label: 'Workshop elf 4', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-4-front.svg' },
   'worker-elf-5': { label: 'Workshop elf 5', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-5-front.svg' },
   'worker-elf-6': { label: 'Workshop elf 6', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-6-front.svg' },
+  'worker-elf-side-1': { label: 'Workshop elf 1 (side)', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-1-side.svg' },
+  'worker-elf-side-2': { label: 'Workshop elf 2 (side)', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-2-side.svg' },
+  'worker-elf-side-3': { label: 'Workshop elf 3 (side)', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-3-side.svg' },
+  'workshop-elf': { label: 'Christmas elf (Rohan’s art)', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/02-christmas-elf.png' },
+  'polar-bear': { label: 'Polar bear', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/03-polar-bear.png' },
+  'christmas-sheep': { label: 'Christmas sheep', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/04-christmas-sheep.png' },
+  'christmas-rabbit': { label: 'Christmas rabbit', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/07-christmas-rabbit.png' },
+  'nutcracker': { label: 'Nutcracker', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/08-nutcracker.png' },
+  'christmas-penguin': { label: 'Christmas penguin', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/14-christmas-penguin.png' },
   'tree-elf': { label: 'Tree workshop elf', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmasgames/main/public/google-santa-village/tree-elf.svg' },
   'reindeer-real': { label: 'Reindeer', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/01-reindeer.png' },
   'google-reindeer-1': { label: 'Tracker reindeer 1', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/demoscene/img/easteregg-wrangler-reindeer1-1.svg' },
@@ -427,6 +436,11 @@ export const BACKDROPS = {
     label: 'Santa Tracker forest',
     group: 'Christmas',
     svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmasgames/main/public/elf-jam-band/google-assets/background-trees.svg',
+  },
+  'santa-mountain-forest': {
+    label: 'Snowy mountain forest',
+    group: 'Christmas',
+    svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmasgames/main/public/elf-jam-band/google-assets/background-mountains.svg',
   },
 
   plain: {
