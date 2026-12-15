@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import ProjectsPage from './pages/ProjectsPage.jsx'
 import EditorPage from './pages/EditorPage.jsx'
+import ProjectViewPage from './pages/ProjectViewPage.jsx'
 
 export default function App() {
   return (
@@ -8,6 +9,7 @@ export default function App() {
       <Route path="/" element={<ProjectsPage />} />
       <Route path="/projects" element={<ProjectsPage />} />
       <Route path="/project/:id" element={<EditorPage />} />
+      <Route path="/view/:id" element={<ProjectViewPage />} />
       <Route
         path="*"
         element={
