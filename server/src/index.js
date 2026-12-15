@@ -11,6 +11,20 @@ const app = express()
 app.disable('x-powered-by')
 app.use(express.json({ limit: '32mb' }))
 
+// A friendly root route makes the standalone server URL useful to open in a
+// browser and confirms that the deployment is alive.
+app.get('/', (_req, res) => {
+  res.json({
+    name: 'Elfcode Studio API',
+    ok: true,
+    status: 'online',
+    endpoints: {
+      health: '/api/health',
+      projects: '/api/projects',
+    },
+  })
+})
+
 // Vercel functions have a writable but temporary /tmp directory.
 // Create the directory lazily so a read-only deployment filesystem cannot crash startup.
 await fs.mkdir(PROJECTS_DIR, { recursive: true })
