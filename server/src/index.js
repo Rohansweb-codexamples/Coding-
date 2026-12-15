@@ -4,13 +4,15 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 const PORT = Number(process.env.PORT || 8000)
-const DATA_DIR = process.env.DATA_DIR || '/data'
+const DATA_DIR = process.env.DATA_DIR || '/tmp/elfcode-data'
 const PROJECTS_DIR = path.join(DATA_DIR, 'projects')
 
 const app = express()
 app.disable('x-powered-by')
 app.use(express.json({ limit: '32mb' }))
 
+// Vercel functions have a writable but temporary /tmp directory.
+// Create the directory lazily so a read-only deployment filesystem cannot crash startup.
 await fs.mkdir(PROJECTS_DIR, { recursive: true })
 
 const idOk = (id) => typeof id === 'string' && /^[a-z0-9-]{6,40}$/.test(id)
