@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import AssetPicker from './AssetPicker.jsx'
+import LibraryModal from './LibraryModal.jsx'
 import { spriteArtStyle } from './assets.js'
 
 export default function SpritePanel({
@@ -30,7 +31,7 @@ export default function SpritePanel({
       </div>
 
       {picking && (
-        <div className="sprite-panel__picker">
+        <LibraryModal title="Sprite library" onClose={() => setPicking(false)}>
           <AssetPicker
             mode="sprites"
             assets={assets}
@@ -41,7 +42,7 @@ export default function SpritePanel({
               setPicking(false)
             }}
           />
-        </div>
+        </LibraryModal>
       )}
 
       {selected && (
