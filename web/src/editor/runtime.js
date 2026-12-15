@@ -491,6 +491,14 @@ export class Runtime {
     this.pointer = { x, y }
   }
 
+  setSpritePosition(spriteId, x, y) {
+    const sprite = this.sprites.get(spriteId)
+    if (!sprite) return
+    sprite.x = clamp(Number(x) || 0, -240, 240)
+    sprite.y = clamp(Number(y) || 0, -180, 180)
+    this.emit()
+  }
+
   // ------------------------------------------------------------- primitives
 
   sleep(seconds) {
