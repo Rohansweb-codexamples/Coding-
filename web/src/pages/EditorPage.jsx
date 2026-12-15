@@ -246,6 +246,11 @@ export default function EditorPage() {
     }
   }
 
+  const playFullscreen = () => {
+    run()
+    enterFullscreen()
+  }
+
   const insertSnippet = (snippet) => {
     if (editorRef.current) editorRef.current.appendSnippet(snippet)
   }
