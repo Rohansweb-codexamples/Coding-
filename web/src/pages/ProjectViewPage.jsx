@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getProject } from '../api.js'
+import { getProject, decodeShareProject } from '../api.js'
 import { Runtime } from '../editor/runtime.js'
 import SpriteStage from '../editor/SpriteStage.jsx'
 import { programsFromState } from '../editor/compile.js'
@@ -20,7 +20,7 @@ export default function ProjectViewPage() {
   useEffect(() => () => runtime.dispose(), [runtime])
   useEffect(() => {
     let alive = true
-    getProject(id).then((data) => {
+    Promise.resolve().then(async () => (await decodeShareProject(window.location.hash)) || getProject(id)).then((data) => {
       if (!alive) return
       const normalized = normalizeProject(data)
       setProject(normalized)
@@ -57,7 +57,7 @@ export default function ProjectViewPage() {
       <header className="share-header">
         <div>
           <h1 className="share-title">{project?.name || 'Shared project'}</h1>
-          <p className="share-subtitle">Elfcode Studio · View and play · Editing is disabled</p>
+          <p className="share-subtitle">Elfcode Studio · Public view · Anyone with this link can play, but cannot edit</p>
         </div>
         <Link to="/" className="btn btn--ghost">Elfcode Studio</Link>
       </header>
