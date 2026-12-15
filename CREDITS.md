@@ -22,7 +22,9 @@ original work. Blocks are powered by [Blockly](https://developers.google.com/blo
 
 The Christmas sprite library also includes selected elf, sleigh, reindeer and
 workshop artwork from **Google Santa Tracker for Web**:
-- `static/scenes/elfexpress/img/` (elves, Rudolph, sleigh and workshop background)
+- `static/scenes/elfexpress/img/` (elves, Rudolph and workshop background)
+- `static/img/sleigh/` (Santa's sleigh artwork)
+- `static/scenes/demoscene/img/easteregg-wrangler-reindeer*.svg` (reindeer artwork)
 
 These Google image assets are licensed **CC-BY 4.0**. Copyright Google LLC.
 Source: https://github.com/google/santa-tracker-web
