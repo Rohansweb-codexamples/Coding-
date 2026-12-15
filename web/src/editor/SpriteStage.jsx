@@ -70,7 +70,7 @@ function SpriteArt({ runtime, sprite, selected, onSelect }) {
   )
 }
 
-export default function SpriteStage({ runtime, className = '', selectedId, onSelect, onPositionChange }) {
+export default function SpriteStage({ runtime, className = '', selectedId, onSelect, onPositionChange, playMode = false }) {
   const wrapRef = useRef(null)
   const [scale, setScale] = useState(1)
   const [stageOffset, setStageOffset] = useState({ x: 0, y: 0 })
@@ -113,6 +113,7 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
   }
 
   const handlePointerDown = (event) => {
+    if (playMode) return
     const spriteElement = event.target.closest('[data-sprite-id]')
     if (!spriteElement || event.button !== 0) return
     const spriteId = spriteElement.dataset.spriteId
@@ -153,7 +154,8 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
       ref={wrapRef}
       className={`stage ${className}`}
       data-backdrop={backdropSrc ? 'true' : 'false'}
-      style={{ touchAction: 'none', cursor: draggingRef.current ? 'grabbing' : 'default' }}
+      data-play-mode={playMode ? 'true' : 'false'}
+      style={{ touchAction: 'none', cursor: !playMode && draggingRef.current ? 'grabbing' : 'default' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
