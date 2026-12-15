@@ -358,17 +358,49 @@ export default function EditorPage() {
   const publishProject = async () => {
     if (publishing) return
     setPublishing(true)
-    setPublishMessage('')
+    setPublishMessage('Preparing your share link…')
     try {
-      await persistRef.current()
-      const latest = projectRef.current || project
-      if (!latest) throw new Error('The project is not ready yet.')
-      const shareUrl = new URL(`/view/${id}`, window.location.origin)
-      shareUrl.hash = `share=${await encodeShareProject(latest)}`
+      // Capture the live Blockly workspace before creating the public snapshot.
+      clearTimeout(saveTimer.current)
+      const current = projectRef.current || project
+      if (!current) throw new Error('The project is not ready yet.')
+      const activeId = selectedIdRef.current || selectedId
+      const active = current.sprites.find((entry) => entry.id === activeId) || current.sprites[0]
+      let sprites = current.sprites
+      if (active && editorRef.current && editorSpriteIdRef.current === active.id) {
+        try {
+          const liveBlocks = editorRef.current.getState()
+          sprites = current.sprites.map((entry) => entry.id === active.id ? { ...entry, blocks: liveBlocks } : entry)
+        } catch {
+          // Use the last React-saved blocks if the workspace is switching.
+        }
+      }
+      const snapshot = {
+        ...current,
+        name: nameRef.current || current.name || 'Untitled project',
+        sprites,
+      }
+      projectRef.current = snapshot
+      setProject(snapshot)
+
+      // Publishing must work even when the optional Vercel API is unavailable.
+      if (!saveProjectLocally(snapshot)) {
+        throw new Error('Your browser could not save this project. Check that site storage is available, then try again.')
+      }
+      const encoded = await encodeShareProject(snapshot)
+      if (!encoded || encoded.length > 1800000) {
+        throw new Error('This project is too large to fit in a share link. Remove some large uploaded assets and try again.')
+      }
+      const shareUrl = new URL(`/view/${encodeURIComponent(id)}`, window.location.origin)
+      shareUrl.hash = `share=${encoded}`
       setPublishedUrl(shareUrl.href)
-      setPublishMessage('Your project is published. Anyone with this link can play it.')
+      setPublishMessage('Published! Anyone with this link can play your project without being able to edit it.')
+      // Sync to the server in the background; the share link contains its own snapshot.
+      Promise.resolve(persistRef.current()).catch(() => {})
     } catch (cause) {
-      setRunError(cause.message || 'Could not publish this project.')
+      const message = cause?.message || 'Could not publish this project.'
+      setPublishMessage(message)
+      setRunError(message)
     } finally {
       setPublishing(false)
     }
@@ -464,6 +496,10 @@ export default function EditorPage() {
           <a className="btn btn--ghost" href={publishedUrl} target="_blank" rel="noreferrer">Open</a>
           <button type="button" className="btn btn--ghost" onClick={() => { setPublishedUrl(''); setPublishMessage('') }}>Close</button>
         </section>
+      )}
+
+      {publishMessage && !publishedUrl && (
+        <div className="banner banner--error publish-feedback" role="status" aria-live="polite">{publishMessage}</div>
       )}
 
       <div className="editor-body">
