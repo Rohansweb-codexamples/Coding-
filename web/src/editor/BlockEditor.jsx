@@ -31,6 +31,13 @@ export default function BlockEditor({ initialState, onChange, onReady, onClose }
     })
     workspaceRef.current = workspace
 
+    // Blockly's dynamic Variables category needs its flyout callback. Without
+    // it, opening the category can leave the toolbox unresponsive.
+    workspace.registerToolboxCategoryCallback(
+      'VARIABLE',
+      Blockly.VariablesDynamic.flyoutCategory,
+    )
+
     let quiet = true
     try {
       Blockly.serialization.workspaces.load(initialState || EMPTY_STATE, workspace)
