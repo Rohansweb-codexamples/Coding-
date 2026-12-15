@@ -35,7 +35,7 @@ export default function BlockEditor({ initialState, onChange, onReady, onClose }
     // it, opening the category can leave the toolbox unresponsive.
     workspace.registerToolboxCategoryCallback(
       'VARIABLE',
-      Blockly.VariablesDynamic.flyoutCategory,
+      Blockly.Variables.flyoutCategory,
     )
 
     let quiet = true
