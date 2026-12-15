@@ -33,7 +33,7 @@ export default function EditorPage() {
   const [selectedId, setSelectedId] = useState(null)
   const [code, setCode] = useState('')
   const selectedIdRef = useRef(null)
-  const saveChainRef = useRef(Promise.resolve())
+  const editorSpriteIdRef = useRef(null)
   const saveRevisionRef = useRef(0)
 
   const editorRef = useRef(null)
@@ -108,7 +108,7 @@ export default function EditorPage() {
     let sprites = current.sprites
     // Read Blockly's live workspace at save time, so a pending React update or
     // a quick tab/sprite switch cannot leave the most recent blocks behind.
-    if (editorRef.current && active) {
+    if (editorRef.current && editorSpriteIdRef.current === active?.id && active) {
       try {
         const liveBlocks = editorRef.current.getState()
         sprites = current.sprites.map((entry) =>
@@ -132,8 +132,7 @@ export default function EditorPage() {
     const revision = ++saveRevisionRef.current
     setStatus('saving')
     // updateProject writes to localStorage synchronously before its first await.
-    const task = saveChainRef.current.catch(() => {}).then(() => updateProject(current.id, payload))
-    saveChainRef.current = task
+    const task = updateProject(current.id, payload)
     return task.then((result) => {
       if (revision === saveRevisionRef.current) {
         setStatus(result?.localOnly ? 'local' : 'saved')
@@ -274,7 +273,7 @@ export default function EditorPage() {
     setRunError('')
     const current = projectRef.current
     if (!current) return
-    const active = editorRef.current && sprite ? editorRef.current.getState() : null
+    const active = editorRef.current && sprite && editorSpriteIdRef.current === sprite.id ? editorRef.current.getState() : null
     const entries = current.sprites.map((entry) => ({
       spriteId: entry.id,
       programs: programsFromState(entry.id === (sprite && sprite.id) && active ? active : entry.blocks),
@@ -407,10 +406,12 @@ export default function EditorPage() {
                       onChange={handleChange(sprite.id)}
                       onReady={(api) => {
                         editorRef.current = api
+                        editorSpriteIdRef.current = sprite.id
                         setCode(api.getCode())
                       }}
                       onClose={() => {
                         editorRef.current = null
+                        editorSpriteIdRef.current = null
                       }}
                     />
                   ) : (
