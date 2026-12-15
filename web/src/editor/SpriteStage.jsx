@@ -70,7 +70,7 @@ function SpriteArt({ runtime, sprite, selected, onSelect }) {
   )
 }
 
-export default function SpriteStage({ runtime, className = '', selectedId, onSelect, onPositionChange, playMode = false }) {
+export default function SpriteStage({ runtime, className = '', selectedId, onSelect, onPositionChange, playMode = false, overlay = null }) {
   const wrapRef = useRef(null)
   const [scale, setScale] = useState(1)
   const [stageOffset, setStageOffset] = useState({ x: 0, y: 0 })
@@ -183,6 +183,7 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
 
         {!snap.ready && <div className="stage-loading">Loading dance moves…</div>}
       </div>
+      {overlay}
     </div>
   )
 }
