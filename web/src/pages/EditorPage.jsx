@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getProject, updateProject } from '../api.js'
+import { getProject, updateProject, saveProjectLocally } from '../api.js'
 import { Runtime } from '../editor/runtime.js'
 import SpriteStage from '../editor/SpriteStage.jsx'
 import BlockEditor from '../editor/BlockEditor.jsx'
@@ -138,8 +138,10 @@ export default function EditorPage() {
     const task = updateProject(current.id, payload)
     return task.then((result) => {
       if (editRevision === editRevisionRef.current) dirtyRef.current = false
-      if (revision === saveRevisionRef.current) {
+      if (revision === saveRevisionRef.current && editRevision === editRevisionRef.current) {
         setStatus(result?.localOnly ? 'local' : 'saved')
+      } else if (revision === saveRevisionRef.current) {
+        setStatus('unsaved')
       }
       return result
     }).catch((cause) => {
@@ -175,6 +177,29 @@ export default function EditorPage() {
     dirtyRef.current = true
     clearTimeout(saveTimer.current)
     setStatus('unsaved')
+
+    // Make a browser backup immediately, without waiting for the network save.
+    const current = projectRef.current
+    if (current) {
+      const activeId = selectedIdRef.current
+      const active = current.sprites.find((entry) => entry.id === activeId)
+      let sprites = current.sprites
+      if (active && editorRef.current && editorSpriteIdRef.current === active.id) {
+        try {
+          const liveBlocks = editorRef.current.getState()
+          sprites = current.sprites.map((entry) =>
+            entry.id === active.id ? { ...entry, blocks: liveBlocks } : entry,
+          )
+        } catch {
+          // The last saved block state remains in the project snapshot.
+        }
+      }
+      saveProjectLocally({
+        ...current,
+        name: nameRef.current || current.name,
+        sprites,
+      })
+    }
     saveTimer.current = setTimeout(() => persistRef.current(), 450)
   }, [])
 
