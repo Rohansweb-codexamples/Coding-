@@ -405,7 +405,12 @@ export default function EditorPage() {
                 />
               </div>
             </div>
-            <SpriteStage runtime={runtime} selectedId={sprite ? sprite.id : null} onSelect={selectSprite} />
+            <SpriteStage
+              runtime={runtime}
+              selectedId={sprite ? sprite.id : null}
+              onSelect={selectSprite}
+              onPositionChange={(spriteId, position) => patchSprite(spriteId, position)}
+            />
             <div className="sprite-strip">
               <span className="sprite-strip__name">{sprite ? sprite.name : 'No sprite'}</span>
               {liveSprite && (
