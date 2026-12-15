@@ -705,7 +705,7 @@ a {
 
 .sprite canvas {
   position: absolute;
-  pointer-events: none;
+  pointer-events: auto;
   display: block;
 }
 
