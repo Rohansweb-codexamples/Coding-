@@ -552,10 +552,10 @@ export default function EditorPage() {
               onPositionChange={(spriteId, position) => patchSprite(spriteId, position)}
               playMode={isFullscreen}
             />
-            {visibleVariables.some((key) => Object.prototype.hasOwnProperty.call(snap.vars || {}, key)) && (
+            {visibleVariables.length > 0 && (
               <div className="variable-monitors" aria-label="Visible variables">
-                {visibleVariables.filter((key) => Object.prototype.hasOwnProperty.call(snap.vars || {}, key)).map((key) => (
-                  <div className="variable-monitor" key={key}><span>{key}</span><strong>{String(snap.vars[key])}</strong></div>
+                {visibleVariables.map((key) => (
+                  <div className="variable-monitor" key={key}><span>{key}</span><strong>{String(snap.vars?.[key] ?? 0)}</strong></div>
                 ))}
               </div>
             )}
