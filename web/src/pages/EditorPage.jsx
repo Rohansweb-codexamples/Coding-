@@ -412,8 +412,7 @@ export default function EditorPage() {
             const shareUrl = new URL(`/view/${id}`, window.location.origin).href
             try {
               await navigator.clipboard.writeText(shareUrl)
-              setStatus('shared')
-              window.setTimeout(() => setStatus((current) => current === 'shared' ? 'saved' : current), 1800)
+              window.dispatchEvent(new CustomEvent('elfcode:share-copied'))
             } catch {
               window.prompt('Copy this project link', shareUrl)
             }
