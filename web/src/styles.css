@@ -2386,9 +2386,9 @@ a {
 }
 
 
-/* Keep variable readouts anchored to the 480×360 game canvas itself.
-   They scale with the stage and remain visible in fullscreen on all screens. */
-.stage-inner > .variable-monitors {
+/* Variable readouts are direct children of .stage so they stay on the visible game,
+   independently of the scaled coordinate layer and editor controls. */
+.stage > .variable-monitors {
   position: absolute;
   z-index: 100;
   top: 12px;
@@ -2397,28 +2397,44 @@ a {
   flex-direction: column;
   align-items: flex-start;
   gap: 7px;
-  max-width: 55%;
+  max-width: min(55%, 320px);
   pointer-events: none;
 }
-.stage-inner > .variable-monitors .variable-monitor {
+.stage > .variable-monitors .variable-monitor {
   min-width: 112px;
-  background: rgba(255,255,255,.97);
+  background: rgba(255,255,255,.98);
   color: #101827;
   border: 1px solid rgba(15,23,42,.18);
   box-shadow: 0 3px 14px rgba(0,0,0,.32);
   font-size: 13px;
   padding: 8px 12px;
 }
-.stage-panel:fullscreen .stage-inner > .variable-monitors {
-  top: 14px;
-  left: 14px;
+.stage-panel:fullscreen .stage > .variable-monitors {
+  top: 18px;
+  left: 18px;
   gap: 9px;
+  max-width: min(45vw, 380px);
 }
-.stage-panel:fullscreen .stage-inner > .variable-monitors .variable-monitor {
+.stage-panel:fullscreen .stage > .variable-monitors .variable-monitor {
   font-size: 16px;
   padding: 10px 14px;
 }
-.share-stage-panel:fullscreen .stage-inner > .variable-monitors .variable-monitor {
+.share-stage-panel:fullscreen .stage > .variable-monitors .variable-monitor {
   font-size: 16px;
   padding: 10px 14px;
+}
+
+.share-variable-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  color: var(--text);
+  font-size: 12px;
+}
+.share-variable-choices > span {
+  color: var(--muted);
+  font-weight: 800;
+  margin-right: 4px;
 }
