@@ -73,6 +73,7 @@ function SpriteArt({ runtime, sprite, selected, onSelect }) {
 export default function SpriteStage({ runtime, className = '', selectedId, onSelect, onPositionChange }) {
   const wrapRef = useRef(null)
   const [scale, setScale] = useState(1)
+  const [stageOffset, setStageOffset] = useState({ x: 0, y: 0 })
   const [snap, setSnap] = useState(() => runtime.snapshot())
   const draggingRef = useRef(null)
 
@@ -83,7 +84,15 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
     if (!element) return undefined
     const measure = () => {
       const width = element.clientWidth
-      if (width) setScale(width / 480)
+      const height = element.clientHeight
+      if (width && height) {
+        const nextScale = Math.min(width / 480, height / 360)
+        setScale(nextScale)
+        setStageOffset({
+          x: Math.max(0, (width - 480 * nextScale) / 2),
+          y: Math.max(0, (height - 360 * nextScale) / 2),
+        })
+      }
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -98,8 +107,8 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
     if (!element) return { x: 0, y: 0 }
     const rect = element.getBoundingClientRect()
     return {
-      x: Math.max(-240, Math.min(240, (event.clientX - rect.left) / scale - 240)),
-      y: Math.max(-180, Math.min(180, 180 - (event.clientY - rect.top) / scale)),
+      x: Math.max(-240, Math.min(240, (event.clientX - rect.left - stageOffset.x) / scale - 240)),
+      y: Math.max(-180, Math.min(180, 180 - (event.clientY - rect.top - stageOffset.y) / scale)),
     }
   }
 
@@ -150,7 +159,7 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
     >
-      <div className="stage-inner" style={{ transform: `scale(${scale})` }}>
+      <div className="stage-inner" style={{ left: stageOffset.x, top: stageOffset.y, transform: `scale(${scale})` }}>
         {backdropSrc && (
           <div className="stage-backdrop" style={{ backgroundImage: `url("${backdropSrc}")` }} />
         )}
