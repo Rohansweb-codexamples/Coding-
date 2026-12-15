@@ -227,6 +227,11 @@ export default function EditorPage() {
 
   const stop = () => runtime.stop()
 
+  const playFullscreen = () => {
+    run()
+    enterFullscreen()
+  }
+
   const enterFullscreen = async () => {
     const panel = stagePanelRef.current
     if (!panel) return
@@ -265,7 +270,7 @@ export default function EditorPage() {
     return (
       <div className="page page--editor">
         <div className="banner banner--error">
-          {loadError} — <Link to="/">back to projects</Link>
+          {loadError} — <Link to="/projects">back to projects</Link>
         </div>
       </div>
     )
@@ -294,7 +299,7 @@ export default function EditorPage() {
           maxLength={80}
         />
         <div className="topbar__actions">
-          <Link to="/" className="btn btn--ghost editor-projects-link">Projects</Link>
+          <Link to="/projects" className="btn btn--ghost editor-projects-link">Projects</Link>
           <span className={`save-state save-state--${status}`}>{saveLabel}</span>
           <button type="button" className="btn btn--ghost" onClick={stop}>
             Stop
@@ -401,9 +406,9 @@ export default function EditorPage() {
                 <button
                   type="button"
                   className="stage-btn stage-btn--fullscreen"
-                  onClick={enterFullscreen}
-                  title="Play stage fullscreen"
-                  aria-label="Play stage fullscreen"
+                  onClick={playFullscreen}
+                  title="Play game fullscreen"
+                  aria-label="Play game fullscreen"
                 />
                 <button
                   type="button"
