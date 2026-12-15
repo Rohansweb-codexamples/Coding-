@@ -155,10 +155,11 @@ export async function updateProject(id, payload) {
   }
   const saved = writeLocal(localProject)
   const localSnapshot = readLocal(id) || localProject
+  let task
   try {
     // Local storage is updated immediately; only the network request is queued.
     const previous = remoteSaveQueues.get(id) || Promise.resolve()
-    const task = previous.catch(() => {}).then(() => request(`/projects/${encodeURIComponent(id)}`, {
+    task = previous.catch(() => {}).then(() => request(`/projects/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     }))
@@ -172,7 +173,7 @@ export async function updateProject(id, payload) {
     }
     return latest || remote || localProject
   } catch (error) {
-    if (remoteSaveQueues.get(id)) remoteSaveQueues.delete(id)
+    if (task && remoteSaveQueues.get(id) === task) remoteSaveQueues.delete(id)
     if (saved) return { ...localSnapshot, localOnly: true, syncError: error.message }
     throw new Error(`Could not save locally or online: ${error.message}`)
   }
