@@ -47,6 +47,8 @@ const writeLocal = (project) => {
   return ok
 }
 
+export const saveProjectLocally = (project) => writeLocal(project)
+
 const readLocal = (id) => safeRead(STORAGE_PREFIX + id)
 
 const readAllLocal = () =>
