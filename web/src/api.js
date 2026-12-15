@@ -1,3 +1,66 @@
+import { newSprite, EMPTY_BLOCKS } from './editor/model.js'
+
+const STORAGE_PREFIX = 'elfcode:project:'
+const INDEX_KEY = 'elfcode:projects:index'
+
+const safeRead = (key) => {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+const safeWrite = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+    return true
+  } catch (error) {
+    console.warn('[elfcode] local project backup could not be written', error)
+    return false
+  }
+}
+
+const readIndex = () => {
+  const index = safeRead(INDEX_KEY)
+  return Array.isArray(index) ? index : []
+}
+
+const writeLocal = (project) => {
+  if (!project || !project.id) return false
+  const savedAt = new Date().toISOString()
+  const next = { ...project, updatedAt: savedAt, localSavedAt: savedAt }
+  const ok = safeWrite(STORAGE_PREFIX + project.id, next)
+  if (ok) {
+    const index = readIndex().filter((entry) => entry.id !== project.id)
+    index.unshift({
+      id: next.id,
+      name: next.name || 'Untitled project',
+      updatedAt: savedAt,
+      blockCount: countBlocks(next),
+      assetCount: Array.isArray(next.assets) ? next.assets.length : 0,
+    })
+    safeWrite(INDEX_KEY, index)
+  }
+  return ok
+}
+
+const readLocal = (id) => safeRead(STORAGE_PREFIX + id)
+
+const readAllLocal = () =>
+  readIndex()
+    .map((entry) => readLocal(entry.id))
+    .filter(Boolean)
+
+const countBlocks = (project) => {
+  const sprites = Array.isArray(project.sprites) ? project.sprites : []
+  return sprites.reduce((total, sprite) => {
+    const blocks = sprite.blocks?.blocks?.blocks || sprite.blocks?.blocks || []
+    return total + (Array.isArray(blocks) ? blocks.length : 0)
+  }, 0)
+}
+
 const request = async (path, options = {}) => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -16,10 +79,108 @@ const request = async (path, options = {}) => {
   return response.json()
 }
 
-export const listProjects = () => request('/projects')
-export const getProject = (id) => request(`/projects/${id}`)
-export const createProject = (payload) =>
-  request('/projects', { method: 'POST', body: JSON.stringify(payload) })
-export const updateProject = (id, payload) =>
-  request(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(payload) })
-export const deleteProject = (id) => request(`/projects/${id}`, { method: 'DELETE' })
+export async function listProjects() {
+  const local = readAllLocal()
+  try {
+    const remote = await request('/projects')
+    const remoteList = Array.isArray(remote) ? remote : remote?.projects || []
+    const merged = new Map(remoteList.map((project) => [project.id, project]))
+    for (const project of local) {
+      const serverProject = merged.get(project.id)
+      const localTime = new Date(project.localSavedAt || project.updatedAt || 0).getTime()
+      const serverTime = new Date(serverProject?.updatedAt || 0).getTime()
+      if (!serverProject || localTime >= serverTime) merged.set(project.id, project)
+    }
+    return [...merged.values()].sort(
+      (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime(),
+    )
+  } catch {
+    return local.sort(
+      (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime(),
+    )
+  }
+}
+
+export async function getProject(id) {
+  const local = readLocal(id)
+  try {
+    const remote = await request(`/projects/${encodeURIComponent(id)}`)
+    if (!local) {
+      writeLocal(remote)
+      return remote
+    }
+    const localTime = new Date(local.localSavedAt || local.updatedAt || 0).getTime()
+    const remoteTime = new Date(remote.updatedAt || 0).getTime()
+    if (localTime >= remoteTime) return local
+    writeLocal(remote)
+    return remote
+  } catch (error) {
+    if (local) return local
+    throw error
+  }
+}
+
+export async function createProject(payload = {}) {
+  let project
+  try {
+    project = await request('/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  } catch {
+    const id = `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    project = {
+      id,
+      name: payload.name || 'Untitled project',
+      sprites: [newSprite('Sprite1')],
+      backdrops: ['plain'],
+      backdrop: 'plain',
+      assets: [],
+      blocks: payload.blocks || EMPTY_BLOCKS,
+      createdAt: new Date().toISOString(),
+    }
+  }
+  writeLocal(project)
+  return project
+}
+
+export async function updateProject(id, payload) {
+  const previous = readLocal(id) || {}
+  const localProject = {
+    ...previous,
+    ...payload,
+    id,
+    name: payload.name || previous.name || 'Untitled project',
+  }
+  const saved = writeLocal(localProject)
+  try {
+    const remote = await request(`/projects/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+    // Never let an older in-flight response replace a newer local edit.
+    const latest = readLocal(id)
+    if (latest && new Date(latest.localSavedAt || 0) > new Date(localProject.localSavedAt || 0)) {
+      return latest
+    }
+    if (remote) writeLocal({ ...remote, ...payload, id })
+    return remote || localProject
+  } catch (error) {
+    if (saved) return { ...localProject, localOnly: true, syncError: error.message }
+    throw new Error(`Could not save locally or online: ${error.message}`)
+  }
+}
+
+export async function deleteProject(id) {
+  try {
+    localStorage.removeItem(STORAGE_PREFIX + id)
+    safeWrite(INDEX_KEY, readIndex().filter((entry) => entry.id !== id))
+  } catch {
+    // Keep going with the server deletion if browser storage is unavailable.
+  }
+  try {
+    return await request(`/projects/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  } catch {
+    return null
+  }
+}
