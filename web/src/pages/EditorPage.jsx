@@ -34,6 +34,7 @@ export default function EditorPage() {
   const [code, setCode] = useState('')
 
   const editorRef = useRef(null)
+  const stagePanelRef = useRef(null)
   const nameRef = useRef('')
   const projectRef = useRef(null)
   const saveTimer = useRef(0)
@@ -226,6 +227,20 @@ export default function EditorPage() {
 
   const stop = () => runtime.stop()
 
+  const enterFullscreen = async () => {
+    const panel = stagePanelRef.current
+    if (!panel) return
+    try {
+      if (document.fullscreenElement === panel) {
+        await document.exitFullscreen()
+      } else if (panel.requestFullscreen) {
+        await panel.requestFullscreen()
+      }
+    } catch (cause) {
+      setRunError(cause.message || 'Fullscreen is not available in this browser.')
+    }
+  }
+
   const insertSnippet = (snippet) => {
     if (editorRef.current) editorRef.current.appendSnippet(snippet)
   }
@@ -279,6 +294,7 @@ export default function EditorPage() {
           maxLength={80}
         />
         <div className="topbar__actions">
+          <Link to="/" className="btn btn--ghost editor-projects-link">Projects</Link>
           <span className={`save-state save-state--${status}`}>{saveLabel}</span>
           <button type="button" className="btn btn--ghost" onClick={stop}>
             Stop
@@ -378,10 +394,17 @@ export default function EditorPage() {
         </div>
 
         <aside className="editor-right">
-          <section className="panel stage-panel">
+          <section className="panel stage-panel" ref={stagePanelRef}>
             <div className="panel__head">
               <h2>Stage</h2>
               <div className="stage-actions">
+                <button
+                  type="button"
+                  className="stage-btn stage-btn--fullscreen"
+                  onClick={enterFullscreen}
+                  title="Play stage fullscreen"
+                  aria-label="Play stage fullscreen"
+                />
                 <button
                   type="button"
                   className="stage-btn stage-btn--flag"
