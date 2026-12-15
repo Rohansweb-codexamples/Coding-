@@ -563,6 +563,9 @@ export default function EditorPage() {
             <div className="panel__head">
               <h2>Stage</h2>
               <div className="stage-actions">
+                <button type="button" className="btn btn--primary stage-publish-button" onClick={publishProject} disabled={publishing || !project}>
+                  {publishing ? 'Publishing…' : publishedUrl ? 'Published' : 'Publish'}
+                </button>
                 <button
                   type="button"
                   className="stage-btn stage-btn--fullscreen"
