@@ -2,6 +2,7 @@ import { newSprite, EMPTY_BLOCKS } from './editor/model.js'
 
 const STORAGE_PREFIX = 'elfcode:project:'
 const INDEX_KEY = 'elfcode:projects:index'
+const remoteSaveQueues = new Map()
 
 const safeRead = (key) => {
   try {
@@ -153,20 +154,26 @@ export async function updateProject(id, payload) {
     name: payload.name || previous.name || 'Untitled project',
   }
   const saved = writeLocal(localProject)
+  const localSnapshot = readLocal(id) || localProject
   try {
-    const remote = await request(`/projects/${encodeURIComponent(id)}`, {
+    // Local storage is updated immediately; only the network request is queued.
+    const previous = remoteSaveQueues.get(id) || Promise.resolve()
+    const task = previous.catch(() => {}).then(() => request(`/projects/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
-    })
-    // Never let an older in-flight response replace a newer local edit.
+    }))
+    remoteSaveQueues.set(id, task)
+    const remote = await task
+    if (remoteSaveQueues.get(id) === task) remoteSaveQueues.delete(id)
     const latest = readLocal(id)
-    if (latest && new Date(latest.localSavedAt || 0) > new Date(localProject.localSavedAt || 0)) {
-      return latest
+    if (latest && latest.localSavedAt !== localSnapshot.localSavedAt) return latest
+    if (latest && remote?.updatedAt) {
+      safeWrite(STORAGE_PREFIX + id, { ...latest, remoteUpdatedAt: remote.updatedAt, syncError: null })
     }
-    if (remote) writeLocal({ ...remote, ...payload, id })
-    return remote || localProject
+    return latest || remote || localProject
   } catch (error) {
-    if (saved) return { ...localProject, localOnly: true, syncError: error.message }
+    if (remoteSaveQueues.get(id)) remoteSaveQueues.delete(id)
+    if (saved) return { ...localSnapshot, localOnly: true, syncError: error.message }
     throw new Error(`Could not save locally or online: ${error.message}`)
   }
 }
