@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getProject, updateProject, saveProjectLocally } from '../api.js'
+import { getProject, updateProject, saveProjectLocally, encodeShareProject } from '../api.js'
 import { Runtime } from '../editor/runtime.js'
 import SpriteStage from '../editor/SpriteStage.jsx'
 import BlockEditor from '../editor/BlockEditor.jsx'
@@ -409,14 +409,18 @@ export default function EditorPage() {
         <div className="topbar__actions">
           <Link to={`/view/${id}`} target="_blank" rel="noreferrer" className="btn btn--ghost">View project</Link>
           <button type="button" className="btn btn--ghost" onClick={async () => {
-            const shareUrl = new URL(`/view/${id}`, window.location.origin).href
             try {
-              await navigator.clipboard.writeText(shareUrl)
+              await persistRef.current()
+              const latest = projectRef.current || project
+              const shareUrl = new URL(`/view/${id}`, window.location.origin)
+              shareUrl.hash = `share=${await encodeShareProject(latest)}`
+              await navigator.clipboard.writeText(shareUrl.href)
               window.dispatchEvent(new CustomEvent('elfcode:share-copied'))
             } catch {
-              window.prompt('Copy this project link', shareUrl)
+              const shareUrl = new URL(`/view/${id}`, window.location.origin)
+              window.prompt('Copy this project link', shareUrl.href)
             }
-          }}>Share link</button>
+          }}>Share view-only link</button>
           <Link to="/projects" className="btn btn--ghost editor-projects-link">Projects</Link>
           <span className={`save-state save-state--${status}`}>{saveLabel}</span>
           <button type="button" className="btn btn--ghost" onClick={stop}>
