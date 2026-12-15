@@ -211,9 +211,14 @@ export class Runtime {
       name: sprite.name,
       x: Number(sprite.x) || 0,
       y: Number(sprite.y) || 0,
+      homeX: Number(sprite.x) || 0,
+      homeY: Number(sprite.y) || 0,
       dir: Number(sprite.dir) || 90,
+      homeDir: Number(sprite.dir) || 90,
       size: Number(sprite.size) || 100,
+      homeSize: Number(sprite.size) || 100,
       visible: sprite.visible !== false,
+      homeVisible: sprite.visible !== false,
       costume,
       baseCostume: costume,
       costumes,
@@ -230,6 +235,18 @@ export class Runtime {
       const existing = this.sprites.get(sprite.id)
       if (existing) {
         existing.name = sprite.name
+        existing.homeX = Number(sprite.x) || 0
+        existing.homeY = Number(sprite.y) || 0
+        existing.homeDir = Number(sprite.dir) || 90
+        existing.homeSize = Number(sprite.size) || 100
+        existing.homeVisible = sprite.visible !== false
+        if (!this.running) {
+          existing.x = existing.homeX
+          existing.y = existing.homeY
+          existing.dir = existing.homeDir
+          existing.size = existing.homeSize
+          existing.visible = existing.homeVisible
+        }
         const costumes = Array.isArray(sprite.costumes) && sprite.costumes.length ? sprite.costumes : existing.costumes
         existing.costumes = costumes
         if (sprite.costume && sprite.costume !== existing.baseCostume) {
@@ -470,11 +487,11 @@ export class Runtime {
 
   resetSprites() {
     for (const sprite of this.sprites.values()) {
-      sprite.x = 0
-      sprite.y = 0
-      sprite.dir = 90
-      sprite.size = 100
-      sprite.visible = true
+      sprite.x = sprite.homeX ?? 0
+      sprite.y = sprite.homeY ?? 0
+      sprite.dir = sprite.homeDir ?? 90
+      sprite.size = sprite.homeSize ?? 100
+      sprite.visible = sprite.homeVisible ?? true
       sprite.costume = sprite.baseCostume
       sprite.bubble = null
       sprite.anim = idleAnim()
