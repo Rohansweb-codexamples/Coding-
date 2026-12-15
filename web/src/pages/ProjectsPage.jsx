@@ -1,21 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createProject, deleteProject, listProjects } from '../api.js'
-import { Runtime } from '../editor/runtime.js'
-import SpriteStage from '../editor/SpriteStage.jsx'
-import { ELF_DANCE_ROUTINE } from '../editor/tutorials.js'
 
 function relativeTime(iso) {
-  if (!iso) return 'just now'
-  const diff = Date.now() - new Date(iso).getTime()
-  const minutes = Math.round(diff / 60000)
-  if (minutes < 1) return 'just now'
+  if (!iso) return 'Saved on this device'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return 'Saved on this device'
+  const minutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000))
+  if (minutes < 1) return 'Just now'
   if (minutes < 60) return `${minutes} min ago`
   const hours = Math.round(minutes / 60)
   if (hours < 24) return `${hours} hr ago`
-  const days = Math.round(hours / 24)
-  if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`
-  return new Date(iso).toLocaleDateString()
+  return date.toLocaleDateString()
+}
+
+const projectBlockCount = (project) => {
+  if (Number.isFinite(project.blockCount)) return project.blockCount
+  return (project.sprites || []).reduce((total, sprite) => {
+    const blocks = sprite.blocks?.blocks?.blocks || sprite.blocks?.blocks || []
+    return total + (Array.isArray(blocks) ? blocks.length : 0)
+  }, 0)
 }
 
 export default function ProjectsPage() {
@@ -25,46 +29,27 @@ export default function ProjectsPage() {
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')
   const navigate = useNavigate()
-  const visibleProjects = projects.filter((project) =>
-    project.name.toLowerCase().includes(search.trim().toLowerCase()),
+  const visibleProjects = useMemo(
+    () => projects.filter((project) => (project.name || 'Untitled project').toLowerCase().includes(search.trim().toLowerCase())),
+    [projects, search],
   )
 
-  const demo = useMemo(() => new Runtime({}), [])
-  useEffect(() => {
-    demo.syncSprites([{ id: 'demo', name: 'Elf', costume: 'elf', costumes: ['elf'] }], 'plain')
-    demo.running = true
-    const sprite = demo.sprites.get('demo')
-    if (sprite) demo.freestyle(sprite).catch(() => {})
-    return () => demo.dispose()
-  }, [demo])
+  const refresh = () => listProjects().then(setProjects).catch((cause) => setError(cause.message))
 
   useEffect(() => {
     let alive = true
     listProjects()
-      .then((list) => {
-        if (alive) setProjects(list)
-      })
-      .catch((cause) => {
-        if (alive) setError(cause.message)
-      })
-      .finally(() => {
-        if (alive) setLoading(false)
-      })
-    return () => {
-      alive = false
-    }
+      .then((list) => { if (alive) setProjects(list) })
+      .catch((cause) => { if (alive) setError(cause.message) })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
   }, [])
 
-  const start = async (withRoutine) => {
+  const start = async () => {
     setBusy(true)
     setError('')
     try {
-      const project = await createProject({
-        name: withRoutine ? 'Elf Dance' : 'Untitled dance',
-        blocks: withRoutine
-          ? { blocks: { languageVersion: 0, blocks: [ELF_DANCE_ROUTINE] } }
-          : undefined,
-      })
+      const project = await createProject({ name: 'Untitled project' })
       navigate(`/project/${project.id}`)
     } catch (cause) {
       setError(cause.message)
@@ -75,143 +60,81 @@ export default function ProjectsPage() {
   const remove = async (project) => {
     if (!window.confirm(`Delete “${project.name}”? This cannot be undone.`)) return
     setProjects((list) => list.filter((item) => item.id !== project.id))
-    try {
-      await deleteProject(project.id)
-    } catch (cause) {
-      setError(cause.message)
-      listProjects().then(setProjects).catch(() => {})
-    }
+    await deleteProject(project.id)
+    refresh()
   }
 
   return (
-    <div className="page">
+    <div className="page page--projects">
       <header className="topbar">
         <Link to="/" className="brand">
-          <span className="brand__mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
+          <span className="brand__mark" aria-hidden="true"><i /><i /><i /></span>
           <span className="brand__name">Elfcode</span>
           <span className="brand__tag">Studio</span>
         </Link>
         <div className="topbar__actions">
-          <button className="btn btn--ghost" onClick={() => start(false)} disabled={busy}>
-            Blank project
-          </button>
-          <button className="btn btn--primary" onClick={() => start(true)} disabled={busy}>
-            New project
+          <span className="projects-save-note">Projects save automatically on this device</span>
+          <button className="btn btn--primary" onClick={start} disabled={busy}>
+            {busy ? 'Creating…' : '＋ New project'}
           </button>
         </div>
       </header>
 
-      <main className="projects">
-        <section className="hero">
-          <div className="hero__copy">
-            <span className="eyebrow">Block coding studio</span>
-            <h1>
-              Code a dance.
-              <br />
-              <span className="grad">Press run.</span>
-            </h1>
-            <p>
-              Snap blocks together to move sprites, change costumes, play sounds and switch backdrops. The
-              Code Boogie elf dances in time with real music from Google&apos;s Santa Tracker.
-            </p>
-            <div className="hero__actions">
-              <button className="btn btn--primary btn--lg" onClick={() => start(true)} disabled={busy}>
-                Start the Elf Dance
-              </button>
-              <button className="btn btn--ghost btn--lg" onClick={() => start(false)} disabled={busy}>
-                Blank project
-              </button>
-            </div>
-            <ul className="hero__facts">
-              <li>
-                <strong>15</strong> dance moves
-              </li>
-              <li>
-                <strong>6</strong> boogie tracks
-              </li>
-              <li>
-                <strong>40+</strong> blocks
-              </li>
-              <li>
-                <strong>Sprites</strong> costumes, sounds, backdrops
-              </li>
-            </ul>
+      <main className="projects projects--library">
+        <section className="projects-heading">
+          <div>
+            <span className="eyebrow">Your coding workspace</span>
+            <h1>My projects</h1>
+            <p>Create games, animations and interactive stories. Open a project to keep building.</p>
           </div>
-          <div className="hero__stage">
-            <SpriteStage runtime={demo} />
-            <div className="hero__stage-note">live preview</div>
-          </div>
+          <button className="btn btn--primary btn--lg" onClick={start} disabled={busy}>
+            ＋ Create project
+          </button>
         </section>
 
         {error && <div className="banner banner--error">{error}</div>}
 
         <section className="projects__list">
           <div className="section-head">
-            <h2>Your projects</h2>
+            <h2>All projects</h2>
             <div className="projects-tools">
-              <input
-                className="project-search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Find a project…"
-                aria-label="Find a project"
-              />
-              <span className="muted">{projects.length} saved</span>
+              <input className="project-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search projects…" aria-label="Search projects" />
+              <span className="muted">{projects.length} project{projects.length === 1 ? '' : 's'}</span>
             </div>
           </div>
 
           {loading ? (
-            <div className="empty">Loading your projects…</div>
+            <div className="empty">Loading projects…</div>
           ) : projects.length === 0 ? (
-            <div className="empty">
-              <p>No projects yet. Start with the Elf Dance routine — it is already coded.</p>
-              <button className="btn btn--primary" onClick={() => start(true)} disabled={busy}>
-                Create my first project
-              </button>
+            <div className="projects-empty">
+              <div className="projects-empty__mark">＋</div>
+              <h2>Your first project starts here</h2>
+              <p>Make a game, animation or anything you can imagine.</p>
+              <button className="btn btn--primary btn--lg" onClick={start} disabled={busy}>Create your first project</button>
             </div>
           ) : visibleProjects.length === 0 ? (
             <div className="empty">No projects match “{search}”.</div>
           ) : (
             <div className="project-grid">
               {visibleProjects.map((project) => (
-                <Link key={project.id} to={`/project/${project.id}`} className="project-card">
-                  <div className="project-card__head">
-                    <span className="chip">{project.blockCount} blocks</span>
-                    <button
-                      type="button"
-                      className="icon-btn icon-btn--text"
-                      aria-label={`Delete ${project.name}`}
-                      onClick={(event) => {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        remove(project)
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                  <h3>{project.name}</h3>
-                  <p className="project-card__meta">
-                    {relativeTime(project.updatedAt)}
-                    {project.assetCount ? ` · ${project.assetCount} file${project.assetCount === 1 ? '' : 's'}` : ''}
-                  </p>
-                </Link>
+                <article className="project-card" key={project.id}>
+                  <Link to={`/project/${project.id}`} className="project-card__open">
+                    <div className="project-card__preview">
+                      <span className="project-card__preview-mark">{"</>"}</span>
+                    </div>
+                    <div className="project-card__body">
+                      <span className="chip">{projectBlockCount(project)} blocks</span>
+                      <h3>{project.name || 'Untitled project'}</h3>
+                      <p className="project-card__meta">{relativeTime(project.localSavedAt || project.updatedAt)}</p>
+                    </div>
+                  </Link>
+                  <button type="button" className="project-card__delete" onClick={() => remove(project)}>Delete</button>
+                </article>
               ))}
             </div>
           )}
         </section>
-
-        <footer className="credits">
-          Elf dance frames and music come from{' '}
-          <a href="https://github.com/google/santa-tracker-web" target="_blank" rel="noreferrer">
-            Google Santa Tracker&apos;s Code Boogie
-          </a>{' '}
-          (CC-BY 4.0). Blocks powered by Blockly.
-        </footer>
+        <footer className="credits">Elfcode Studio · Build something brilliant.</footer>
       </main>
     </div>
   )
