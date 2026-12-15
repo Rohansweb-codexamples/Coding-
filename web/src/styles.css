@@ -1870,7 +1870,9 @@ a {
   padding: 9px 12px;
   color: var(--text);
   background: rgba(255,255,255,.055);
-  font: 700 13px inherit;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
   outline: none;
 }
 .project-search:focus {
