@@ -32,6 +32,9 @@ export default function EditorPage() {
   const [runError, setRunError] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [code, setCode] = useState('')
+  const selectedIdRef = useRef(null)
+  const saveChainRef = useRef(Promise.resolve())
+  const saveRevisionRef = useRef(0)
 
   const editorRef = useRef(null)
   const stagePanelRef = useRef(null)
@@ -60,9 +63,12 @@ export default function EditorPage() {
       .then((loaded) => {
         if (!alive) return
         const next = normalizeProject(loaded)
+        projectRef.current = next
         setProject(next)
+        setLoadError('')
         setName(next.name)
         nameRef.current = next.name
+        selectedIdRef.current = next.sprites[0].id
         setSelectedId(next.sprites[0].id)
         runtime.setAssets(next.assets)
         runtime.syncSprites(next.sprites, next.backdrop)
@@ -94,75 +100,116 @@ export default function EditorPage() {
     runtime.syncSprites(project.sprites, project.backdrop)
   }, [project, selectedId, runtime])
 
-  const persist = useCallback(async () => {
+  const persist = useCallback(() => {
     const current = projectRef.current
-    if (!current) return
-    const active = current.sprites.find((entry) => entry.id === selectedId) || current.sprites[0]
-    setStatus('saving')
-    try {
-      await updateProject(current.id, {
-        name: nameRef.current,
-        sprites: current.sprites,
-        backdrops: current.backdrops,
-        backdrop: current.backdrop,
-        assets: current.assets,
-        blocks: active ? active.blocks : undefined,
-      })
-      setStatus('saved')
-    } catch (cause) {
-      setStatus('error')
-      setRunError(cause.message)
+    if (!current) return Promise.resolve()
+    const activeId = selectedIdRef.current || selectedId
+    const active = current.sprites.find((entry) => entry.id === activeId) || current.sprites[0]
+    let sprites = current.sprites
+    // Read Blockly's live workspace at save time, so a pending React update or
+    // a quick tab/sprite switch cannot leave the most recent blocks behind.
+    if (editorRef.current && active) {
+      try {
+        const liveBlocks = editorRef.current.getState()
+        sprites = current.sprites.map((entry) =>
+          entry.id === active.id ? { ...entry, blocks: liveBlocks } : entry,
+        )
+      } catch {
+        // Keep the last serialized workspace if Blockly is being disposed.
+      }
     }
+    const payload = {
+      name: nameRef.current || current.name,
+      sprites,
+      backdrops: current.backdrops,
+      backdrop: current.backdrop,
+      assets: current.assets,
+      blocks: active ? (sprites.find((entry) => entry.id === active.id)?.blocks) : undefined,
+    }
+    const snapshot = { ...current, ...payload }
+    projectRef.current = snapshot
+    setProject(snapshot)
+    const revision = ++saveRevisionRef.current
+    setStatus('saving')
+    // updateProject writes to localStorage synchronously before its first await.
+    const task = saveChainRef.current.catch(() => {}).then(() => updateProject(current.id, payload))
+    saveChainRef.current = task
+    return task.then((result) => {
+      if (revision === saveRevisionRef.current) {
+        setStatus(result?.localOnly ? 'local' : 'saved')
+      }
+      return result
+    }).catch((cause) => {
+      if (revision === saveRevisionRef.current) {
+        setStatus('error')
+        setRunError(cause.message)
+      }
+    })
   }, [selectedId])
 
   const persistRef = useRef(persist)
   persistRef.current = persist
 
-  useEffect(() => () => clearTimeout(saveTimer.current), [])
+  useEffect(() => {
+    const flush = () => {
+      clearTimeout(saveTimer.current)
+      persistRef.current()
+    }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      clearTimeout(saveTimer.current)
+      persistRef.current()
+    }
+  }, [])
 
   const scheduleSave = useCallback(() => {
     clearTimeout(saveTimer.current)
     setStatus('unsaved')
-    saveTimer.current = setTimeout(() => persistRef.current(), 1000)
+    saveTimer.current = setTimeout(() => persistRef.current(), 450)
+  }, [])
+
+  const commitProject = useCallback((updater) => {
+    const current = projectRef.current
+    const next = typeof updater === 'function' ? updater(current) : updater
+    if (!next) return current
+    projectRef.current = next
+    setProject(next)
+    return next
   }, [])
 
   const patchSprite = useCallback((spriteId, patch) => {
-    setProject((current) => {
-      if (!current) return current
-      return {
-        ...current,
-        sprites: current.sprites.map((entry) => (entry.id === spriteId ? { ...entry, ...patch } : entry)),
-      }
-    })
+    commitProject((current) => current && ({
+      ...current,
+      sprites: current.sprites.map((entry) => (entry.id === spriteId ? { ...entry, ...patch } : entry)),
+    }))
     scheduleSave()
-  }, [scheduleSave])
+  }, [commitProject, scheduleSave])
 
   const patchStage = useCallback((patch) => {
-    setProject((current) => (current ? { ...current, ...patch } : current))
+    commitProject((current) => current && ({ ...current, ...patch }))
     scheduleSave()
-  }, [scheduleSave])
+  }, [commitProject, scheduleSave])
 
   const setAssets = useCallback((assets) => {
-    setProject((current) => (current ? { ...current, assets } : current))
+    commitProject((current) => current && ({ ...current, assets }))
     runtime.setAssets(assets)
     scheduleSave()
-  }, [runtime, scheduleSave])
+  }, [commitProject, runtime, scheduleSave])
 
   const handleChange = useCallback((spriteId) => (blocks, nextCode) => {
-    setProject((current) => {
-      if (!current) return current
-      return {
-        ...current,
-        sprites: current.sprites.map((entry) => (entry.id === spriteId ? { ...entry, blocks } : entry)),
-      }
-    })
+    commitProject((current) => current && ({
+      ...current,
+      sprites: current.sprites.map((entry) => (entry.id === spriteId ? { ...entry, blocks } : entry)),
+    }))
     if (typeof nextCode === 'string') setCode(nextCode)
     scheduleSave()
-  }, [scheduleSave])
+  }, [commitProject, scheduleSave])
 
   const handleName = (event) => {
     setName(event.target.value)
     nameRef.current = event.target.value
+    commitProject((current) => current && ({ ...current, name: event.target.value }))
     scheduleSave()
   }
 
@@ -172,6 +219,7 @@ export default function EditorPage() {
       const blocks = editorRef.current.getState()
       patchSprite(sprite.id, { blocks })
     }
+    selectedIdRef.current = spriteId
     setSelectedId(spriteId)
   }
 
@@ -179,7 +227,10 @@ export default function EditorPage() {
     const current = projectRef.current
     if (!current) return
     const created = newSprite(uniqueName(current.sprites, 'Sprite'), costume)
-    setProject({ ...current, sprites: [...current.sprites, created] })
+    const next = { ...current, sprites: [...current.sprites, created] }
+    projectRef.current = next
+    setProject(next)
+    selectedIdRef.current = created.id
     setSelectedId(created.id)
     setTab('code')
     scheduleSave()
@@ -198,7 +249,10 @@ export default function EditorPage() {
       costumes: [...source.costumes],
       sounds: [...source.sounds],
     }
-    setProject({ ...current, sprites: [...current.sprites, copy] })
+    const next = { ...current, sprites: [...current.sprites, copy] }
+    projectRef.current = next
+    setProject(next)
+    selectedIdRef.current = copy.id
     setSelectedId(copy.id)
     setTab('code')
     scheduleSave()
@@ -208,7 +262,10 @@ export default function EditorPage() {
     const current = projectRef.current
     if (!current || current.sprites.length < 2) return
     const next = current.sprites.filter((entry) => entry.id !== spriteId)
-    setProject({ ...current, sprites: next })
+    const updated = { ...current, sprites: next }
+    projectRef.current = updated
+    setProject(updated)
+    selectedIdRef.current = next[0].id
     setSelectedId(next[0].id)
     scheduleSave()
   }
@@ -226,11 +283,6 @@ export default function EditorPage() {
   }
 
   const stop = () => runtime.stop()
-
-  const playFullscreen = () => {
-    run()
-    enterFullscreen()
-  }
 
   const enterFullscreen = async () => {
     const panel = stagePanelRef.current
@@ -267,9 +319,11 @@ export default function EditorPage() {
       ? 'Saving…'
       : status === 'saved'
         ? 'All changes saved'
-        : status === 'error'
-          ? 'Could not save'
-          : 'Unsaved changes'
+        : status === 'local'
+          ? 'Saved on this device'
+          : status === 'error'
+            ? 'Could not save'
+            : 'Unsaved changes'
 
   if (loadError) {
     return (
