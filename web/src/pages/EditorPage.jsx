@@ -33,6 +33,9 @@ export default function EditorPage() {
   const [selectedId, setSelectedId] = useState(null)
   const [code, setCode] = useState('')
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [visibleVariables, setVisibleVariables] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(`elfcode:variables:${id}`) || '[]') } catch { return [] }
+  })
   const selectedIdRef = useRef(null)
   const editorSpriteIdRef = useRef(null)
   const saveRevisionRef = useRef(0)
@@ -58,6 +61,10 @@ export default function EditorPage() {
   useEffect(() => () => runtime.dispose(), [runtime])
 
   projectRef.current = project
+
+  useEffect(() => {
+    try { localStorage.setItem(`elfcode:variables:${id}`, JSON.stringify(visibleVariables)) } catch { /* optional display preference */ }
+  }, [id, visibleVariables])
 
   useEffect(() => {
     const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === stagePanelRef.current)
@@ -542,6 +549,13 @@ export default function EditorPage() {
               onPositionChange={(spriteId, position) => patchSprite(spriteId, position)}
               playMode={isFullscreen}
             />
+            {visibleVariables.some((key) => Object.prototype.hasOwnProperty.call(snap.vars || {}, key)) && (
+              <div className="variable-monitors" aria-label="Visible variables">
+                {visibleVariables.filter((key) => Object.prototype.hasOwnProperty.call(snap.vars || {}, key)).map((key) => (
+                  <div className="variable-monitor" key={key}><span>{key}</span><strong>{String(snap.vars[key])}</strong></div>
+                ))}
+              </div>
+            )}
             <div className="sprite-strip">
               <span className="sprite-strip__name">{sprite ? sprite.name : 'No sprite'}</span>
               {liveSprite && (
@@ -551,11 +565,14 @@ export default function EditorPage() {
                   <span>size {Math.round(liveSprite.size)}%</span>
                 </>
               )}
-              {varEntries.map(([key, value]) => (
-                <span key={key} className="sprite-strip__var">
-                  {key}: {String(value)}
-                </span>
-              ))}
+              <div className="variable-toggles" aria-label="Choose variables to show on the stage">
+                {varEntries.map(([key]) => (
+                  <label key={key} className="variable-toggle">
+                    <input type="checkbox" checked={visibleVariables.includes(key)} onChange={(event) => setVisibleVariables((current) => event.target.checked ? [...current, key] : current.filter((entry) => entry !== key))} />
+                    <span>{key}</span>
+                  </label>
+                ))}
+              </div>
               {snap.music && <span className="sprite-strip__music">{snap.music}</span>}
             </div>
           </section>
