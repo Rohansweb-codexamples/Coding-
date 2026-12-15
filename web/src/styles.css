@@ -2046,3 +2046,51 @@ a {
   .projects-heading { align-items: stretch; flex-direction: column; padding: 24px 0 30px; }
   .projects-save-note { display: none; }
 }
+
+
+/* True presentation mode: fill the display, keep a small exit/control bar,
+   and let pointer events reach the game without enabling editor dragging. */
+.stage-panel:fullscreen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #050916;
+}
+.stage-panel:fullscreen .panel__head {
+  display: flex;
+  flex: 0 0 52px;
+  min-height: 52px;
+  padding: 7px 18px;
+  background: rgba(7, 10, 20, .92);
+  border-bottom: 1px solid rgba(255,255,255,.12);
+}
+.stage-panel:fullscreen .panel__head h2 { display: none; }
+.stage-panel:fullscreen .stage-actions { margin-left: auto; }
+.stage-panel:fullscreen .stage {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  background: #050916;
+  box-shadow: none;
+}
+.stage-panel:fullscreen .stage-inner { transform-origin: top left; }
+.stage-panel:fullscreen .sprite-strip { display: none; }
+.stage[data-play-mode='true'] .sprite { cursor: default; }
+.stage[data-play-mode='true'] { cursor: default !important; }
