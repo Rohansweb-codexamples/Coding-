@@ -51,7 +51,10 @@ export default function ProjectViewPage() {
     } catch (cause) { setError(cause.message || 'Fullscreen is not available.') }
   }
 
-  const variableNames = [...new Set([...Object.keys(snap.vars || {}), ...visibleVariables])]
+  const declaredVariables = (project?.sprites || []).flatMap((sprite) =>
+    Array.isArray(sprite.blocks?.variables) ? sprite.blocks.variables.map((variable) => variable.name).filter(Boolean) : [],
+  )
+  const variableNames = [...new Set([...declaredVariables, ...Object.keys(snap.vars || {}), ...visibleVariables])]
   return (
     <main className="share-page">
       <header className="share-header">
@@ -69,17 +72,25 @@ export default function ProjectViewPage() {
           <button className="btn btn--ghost" type="button" onClick={toggleFullscreen}>{fullscreen ? 'Exit fullscreen' : 'Fullscreen'}</button>
         </div>
         <SpriteStage runtime={runtime} selectedId={null} onSelect={() => {}} playMode overlay={
-          variableNames.length ? (
-            <div className="variable-monitors" aria-label="Project variables">
-              {variableNames.map((key) => (
-                <label className="variable-monitor variable-monitor--toggle" key={key}>
-                  <input type="checkbox" checked={visibleVariables.includes(key)} onChange={(event) => setVisibleVariables((current) => event.target.checked ? [...current, key] : current.filter((item) => item !== key))} />
-                  <span>{key}</span><strong>{String(snap.vars?.[key] ?? 0)}</strong>
-                </label>
+          visibleVariables.length ? (
+            <div className="variable-monitors" aria-label="Visible project variables">
+              {visibleVariables.map((key) => (
+                <div className="variable-monitor" key={key}><span>{key}</span><strong>{String(snap.vars?.[key] ?? 0)}</strong></div>
               ))}
             </div>
           ) : null
         } />
+        {variableNames.length > 0 && (
+          <div className="share-variable-choices" aria-label="Choose variables to show">
+            <span>Show on stage:</span>
+            {variableNames.map((key) => (
+              <label className="variable-toggle" key={key}>
+                <input type="checkbox" checked={visibleVariables.includes(key)} onChange={(event) => setVisibleVariables((current) => event.target.checked ? [...current, key] : current.filter((item) => item !== key))} />
+                <span>{key}</span>
+              </label>
+            ))}
+          </div>
+        )}
       </section>
     </main>
   )
