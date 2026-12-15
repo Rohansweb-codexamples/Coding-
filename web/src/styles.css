@@ -2487,3 +2487,10 @@ a {
   .publish-panel__copy { flex-basis: 100%; }
   .publish-panel input { flex-basis: 100%; }
 }
+
+.stage-publish-button {
+  min-height: 30px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+}
