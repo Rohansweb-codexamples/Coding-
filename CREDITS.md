@@ -16,3 +16,21 @@ Frame geometry and animation timing are derived from
 Everything else in this project — the editor, runtime, tutorials and UI — is
 original work. Blocks are powered by [Blockly](https://developers.google.com/blockly)
 (Apache License 2.0).
+
+
+## Christmas sprite and backdrop library
+
+The Christmas sprite library also includes selected elf, sleigh, reindeer and
+workshop artwork from **Google Santa Tracker for Web**:
+- `static/scenes/elfexpress/img/` (elves, Rudolph, sleigh and workshop background)
+
+These Google image assets are licensed **CC-BY 4.0**. Copyright Google LLC.
+Source: https://github.com/google/santa-tracker-web
+
+Christmas backdrops and additional workshop art are loaded from the user's
+Rohans Web repositories:
+- https://github.com/Rohansweb-codexamples/Xmas
+- https://github.com/Rohansweb-codexamples/Xmasgames
+
+The repository-owned assets are used as project artwork; their source files
+remain in those repositories.
