@@ -414,11 +414,14 @@ export default function EditorPage() {
               const latest = projectRef.current || project
               const shareUrl = new URL(`/view/${id}`, window.location.origin)
               shareUrl.hash = `share=${await encodeShareProject(latest)}`
-              await navigator.clipboard.writeText(shareUrl.href)
-              window.dispatchEvent(new CustomEvent('elfcode:share-copied'))
-            } catch {
-              const shareUrl = new URL(`/view/${id}`, window.location.origin)
-              window.prompt('Copy this project link', shareUrl.href)
+              try {
+                await navigator.clipboard.writeText(shareUrl.href)
+                window.dispatchEvent(new CustomEvent('elfcode:share-copied'))
+              } catch {
+                window.prompt('Copy this view-only project link', shareUrl.href)
+              }
+            } catch (cause) {
+              setRunError(cause.message || 'Could not create the project link.')
             }
           }}>Share view-only link</button>
           <Link to="/projects" className="btn btn--ghost editor-projects-link">Projects</Link>
