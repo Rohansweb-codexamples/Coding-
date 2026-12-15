@@ -33,6 +33,7 @@ function SpriteArt({ runtime, sprite, selected, onSelect }) {
       <div
         className="sprite"
         data-selected={selected}
+        data-sprite-id={sprite.id}
         style={{
           left: anchorLeft,
           bottom: `${groundBottom}px`,
@@ -69,10 +70,11 @@ function SpriteArt({ runtime, sprite, selected, onSelect }) {
   )
 }
 
-export default function SpriteStage({ runtime, className = '', selectedId, onSelect }) {
+export default function SpriteStage({ runtime, className = '', selectedId, onSelect, onPositionChange }) {
   const wrapRef = useRef(null)
   const [scale, setScale] = useState(1)
   const [snap, setSnap] = useState(() => runtime.snapshot())
+  const draggingRef = useRef(null)
 
   useEffect(() => runtime.subscribe(setSnap), [runtime])
 
@@ -91,13 +93,49 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
 
   const { backdropSrc, sprites } = snap
 
-  const handlePointer = (event) => {
+  const stagePoint = (event) => {
     const element = wrapRef.current
-    if (!element) return
+    if (!element) return { x: 0, y: 0 }
     const rect = element.getBoundingClientRect()
-    const x = (event.clientX - rect.left) / scale - 240
-    const y = 180 - (event.clientY - rect.top) / scale
-    runtime.setPointer(x, y)
+    return {
+      x: Math.max(-240, Math.min(240, (event.clientX - rect.left) / scale - 240)),
+      y: Math.max(-180, Math.min(180, 180 - (event.clientY - rect.top) / scale)),
+    }
+  }
+
+  const handlePointerDown = (event) => {
+    const spriteElement = event.target.closest('[data-sprite-id]')
+    if (!spriteElement || event.button !== 0) return
+    const spriteId = spriteElement.dataset.spriteId
+    const point = stagePoint(event)
+    const sprite = snap.sprites.find((entry) => entry.id === spriteId)
+    if (!sprite) return
+    draggingRef.current = {
+      id: spriteId,
+      offsetX: sprite.x - point.x,
+      offsetY: sprite.y - point.y,
+      moved: false,
+    }
+    if (wrapRef.current?.setPointerCapture) wrapRef.current.setPointerCapture(event.pointerId)
+    onSelect?.(spriteId)
+  }
+
+  const handlePointerMove = (event) => {
+    const point = stagePoint(event)
+    runtime.setPointer(point.x, point.y)
+    const drag = draggingRef.current
+    if (drag) {
+      drag.moved = true
+      runtime.setSpritePosition(drag.id, point.x + drag.offsetX, point.y + drag.offsetY)
+    }
+  }
+
+  const handlePointerUp = () => {
+    const drag = draggingRef.current
+    if (!drag) return
+    draggingRef.current = null
+    const moved = snap.sprites.find((entry) => entry.id === drag.id)
+    if (moved && onPositionChange) onPositionChange(drag.id, { x: moved.x, y: moved.y })
   }
 
   return (
@@ -105,8 +143,11 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
       ref={wrapRef}
       className={`stage ${className}`}
       data-backdrop={backdropSrc ? 'true' : 'false'}
-      onMouseMove={handlePointer}
-      onTouchMove={handlePointer}
+      style={{ touchAction: 'none', cursor: draggingRef.current ? 'grabbing' : 'default' }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
     >
       <div className="stage-inner" style={{ transform: `scale(${scale})` }}>
         {backdropSrc && (
