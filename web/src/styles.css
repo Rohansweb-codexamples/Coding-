@@ -2274,3 +2274,100 @@ a {
   .variable-toggles { width: 100%; }
   .variable-monitors { top: 8px; left: 8px; }
 }
+
+
+/* Variable monitors are rendered as children of the stage, not beside it. */
+.stage > .variable-monitors {
+  position: absolute;
+  z-index: 50;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: min(55%, 300px);
+  pointer-events: none;
+}
+.stage > .variable-monitors .variable-monitor {
+  background: rgba(255,255,255,.96);
+  color: #111827;
+  border: 1px solid rgba(15,23,42,.15);
+  box-shadow: 0 3px 14px rgba(0,0,0,.28);
+}
+.stage-panel:fullscreen .stage {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.stage-panel:fullscreen .stage > .variable-monitors {
+  top: 18px;
+  left: 18px;
+  max-width: min(42vw, 360px);
+}
+.share-page {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  gap: 16px;
+}
+.share-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(1200px, 100%);
+  margin: 0 auto;
+}
+.share-title { margin: 0; font-size: clamp(22px, 4vw, 34px); }
+.share-subtitle { color: var(--muted); margin: 4px 0 0; }
+.share-stage-panel {
+  width: min(1200px, 100%);
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  background: #0c1123;
+  box-shadow: var(--shadow);
+}
+.share-stage-panel .stage {
+  width: min(100% - 28px, 960px);
+  margin: 14px auto;
+  max-height: calc(100vh - 180px);
+}
+.share-stage-panel:fullscreen {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: #080b16;
+}
+.share-stage-panel:fullscreen .stage {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.share-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+.share-error {
+  width: min(760px, 100%);
+  margin: 12px auto;
+}
+@media (max-width: 650px) {
+  .share-page { padding: 10px; }
+  .share-header { align-items: flex-start; flex-direction: column; }
+  .share-stage-panel .stage { width: calc(100% - 16px); margin: 8px; }
+}
