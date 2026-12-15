@@ -32,6 +32,7 @@ export default function EditorPage() {
   const [runError, setRunError] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [code, setCode] = useState('')
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const selectedIdRef = useRef(null)
   const editorSpriteIdRef = useRef(null)
   const saveRevisionRef = useRef(0)
@@ -57,6 +58,12 @@ export default function EditorPage() {
   useEffect(() => () => runtime.dispose(), [runtime])
 
   projectRef.current = project
+
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === stagePanelRef.current)
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen)
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -502,8 +509,8 @@ export default function EditorPage() {
                   type="button"
                   className="stage-btn stage-btn--fullscreen"
                   onClick={playFullscreen}
-                  title="Play game fullscreen"
-                  aria-label="Play game fullscreen"
+                  title={isFullscreen ? "Exit fullscreen" : "Play game fullscreen"}
+                  aria-label={isFullscreen ? "Exit fullscreen" : "Play game fullscreen"}
                 />
                 <button
                   type="button"
@@ -533,6 +540,7 @@ export default function EditorPage() {
               selectedId={sprite ? sprite.id : null}
               onSelect={selectSprite}
               onPositionChange={(spriteId, position) => patchSprite(spriteId, position)}
+              playMode={isFullscreen}
             />
             <div className="sprite-strip">
               <span className="sprite-strip__name">{sprite ? sprite.name : 'No sprite'}</span>
