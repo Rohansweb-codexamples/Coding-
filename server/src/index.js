@@ -176,6 +176,10 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'Something went wrong on the server' })
 })
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[elfcode] project API listening on ${PORT} (data: ${PROJECTS_DIR})`)
-})
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[elfcode] project API listening on ${PORT} (data: ${PROJECTS_DIR})`)
+  })
+}
+
+export default app
