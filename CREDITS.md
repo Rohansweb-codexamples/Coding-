@@ -36,3 +36,9 @@ Rohans Web repositories:
 
 The repository-owned assets are used as project artwork; their source files
 remain in those repositories.
+
+
+Additional Christmas artwork in the sprite and backdrop library:
+- More elves (front and side views), Rudolph, sleigh and reindeer from Google Santa Tracker.
+- Elf, polar bear, sheep, rabbit, nutcracker and penguin PNGs from the Rohans Web Xmas repository.
+- Snowy mountain forest and tree backdrops from Rohans Web Xmasgames.
