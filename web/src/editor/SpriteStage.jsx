@@ -115,6 +115,7 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
       offsetX: sprite.x - point.x,
       offsetY: sprite.y - point.y,
       moved: false,
+      last: { x: sprite.x, y: sprite.y },
     }
     if (wrapRef.current?.setPointerCapture) wrapRef.current.setPointerCapture(event.pointerId)
     onSelect?.(spriteId)
@@ -126,7 +127,8 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
     const drag = draggingRef.current
     if (drag) {
       drag.moved = true
-      runtime.setSpritePosition(drag.id, point.x + drag.offsetX, point.y + drag.offsetY)
+      drag.last = { x: point.x + drag.offsetX, y: point.y + drag.offsetY }
+      runtime.setSpritePosition(drag.id, drag.last.x, drag.last.y)
     }
   }
 
@@ -134,8 +136,7 @@ export default function SpriteStage({ runtime, className = '', selectedId, onSel
     const drag = draggingRef.current
     if (!drag) return
     draggingRef.current = null
-    const moved = snap.sprites.find((entry) => entry.id === drag.id)
-    if (moved && onPositionChange) onPositionChange(drag.id, { x: moved.x, y: moved.y })
+    if (drag.moved && onPositionChange) onPositionChange(drag.id, drag.last)
   }
 
   return (
