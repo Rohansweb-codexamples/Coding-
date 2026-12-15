@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { TUTORIALS } from './tutorials.js'
 
-export default function TutorialPanel({ onInsert, onLoadRoutine }) {
-  const [activeId, setActiveId] = useState(null)
+export default function TutorialPanel({ onInsert, onLoadState, initialId = null }) {
+  const [activeId, setActiveId] = useState(initialId)
   const [done, setDone] = useState({})
   const active = TUTORIALS.find((tutorial) => tutorial.id === activeId) || null
 
@@ -26,12 +26,13 @@ export default function TutorialPanel({ onInsert, onLoadRoutine }) {
             >
               <div className="tutorial-card__top">
                 <span className="tutorial-card__dot" />
+                <span className="tutorial-card__level">{tutorial.level}</span>
                 <span className="tutorial-card__minutes">{tutorial.minutes} min</span>
               </div>
               <h3>{tutorial.title}</h3>
               <p>{tutorial.blurb}</p>
               <span className="tutorial-card__progress">
-                {completed ? `${completed}/${tutorial.steps.length} steps done` : 'Start →'}
+                {completed ? `${completed}/${tutorial.steps.length} steps done` : 'Open'}
               </span>
             </button>
           )
@@ -43,18 +44,14 @@ export default function TutorialPanel({ onInsert, onLoadRoutine }) {
   return (
     <div className="tutorial">
       <button type="button" className="tutorial__back" onClick={() => setActiveId(null)}>
-        ← All tutorials
+        All tutorials
       </button>
       <h3 className="tutorial__title" style={{ '--accent': active.accent }}>
         {active.title}
       </h3>
       <p className="tutorial__intro">{active.intro}</p>
 
-      <button
-        type="button"
-        className="btn btn--primary btn--full"
-        onClick={() => onLoadRoutine({ blocks: { languageVersion: 0, blocks: [active.routine] } })}
-      >
+      <button type="button" className="btn btn--primary btn--full" onClick={() => onLoadState(active.state)}>
         {active.routineLabel}
       </button>
       <p className="tutorial__hint">Loads a finished version into the workspace — handy if you get stuck.</p>
@@ -70,14 +67,14 @@ export default function TutorialPanel({ onInsert, onLoadRoutine }) {
                 onClick={() => toggleDone(key)}
                 aria-label={done[key] ? 'Mark step as not done' : 'Mark step as done'}
               >
-                {done[key] ? '✓' : index + 1}
+                {done[key] ? <span className="step__tick" aria-hidden="true" /> : index + 1}
               </button>
               <div className="step__body">
                 <h4>{step.title}</h4>
                 <p>{step.body}</p>
                 {step.snippet && (
                   <button type="button" className="btn btn--tiny btn--add" onClick={() => onInsert(step.snippet)}>
-                    ＋ Add these blocks
+                    Add these blocks
                   </button>
                 )}
               </div>

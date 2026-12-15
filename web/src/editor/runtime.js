@@ -7,6 +7,8 @@
 
 import { MOVES, DANCE_MOVES, FRAME_SOURCES, CANVAS_W, CANVAS_H, FLOOR_Y, frameFor } from './elfFrames.js'
 import { TRACKS, ELF_COSTUME, costumeChoices } from './assets.js'
+import { spriteImage, backdropImage, DEFAULT_SPRITE, DEFAULT_BACKDROP } from './sprites.js'
+import { isSynthSound, playSynth, startSynth, synthDuration, audioContext, SOUNDS } from './sounds.js'
 
 export class StopSignal extends Error {
   constructor() {
@@ -56,6 +58,7 @@ const API = [
   'tick',
   'move',
   'turn',
+  'point',
   'goto',
   'glide',
   'changeX',
@@ -71,6 +74,7 @@ const API = [
   'setSize',
   'changeSize',
   'switchCostume',
+  'switchBackdrop',
   'nextCostume',
   'pose',
   'dance',
@@ -82,8 +86,13 @@ const API = [
   'stopSounds',
   'keyPressed',
   'touchingEdge',
+  'mouseDown',
   'mouseX',
   'mouseY',
+  'timer',
+  'resetTimer',
+  'current',
+  'loudness',
   'setVar',
   'changeVar',
   'getVar',
@@ -100,11 +109,19 @@ export class Runtime {
     this.running = false
     this.handlers = { key: {}, click: [] }
 
-    this.sprite = { x: 0, y: 0, dir: 90, size: 100, visible: true, costume: ELF_COSTUME }
+    this.sprite = { x: 0, y: 0, dir: 90, size: 100, visible: true, costume: DEFAULT_SPRITE }
+    this.baseCostume = DEFAULT_SPRITE
+    this.backdrop = DEFAULT_BACKDROP
     this.bubble = null
     this.vars = {}
     this.pointer = { x: 0, y: 0 }
     this.keys = new Set()
+    this.mouseIsDown = false
+    this.startedAt = performance.now()
+    this.micAnalyser = null
+    this.micStream = null
+    this.micData = null
+    this.synthLoop = null
 
     this.anim = { move: 'idle', bpm: 120, startedAt: performance.now(), paused: false, loop: true }
     this.music = null
@@ -125,9 +142,17 @@ export class Runtime {
       if (handler) this.exec(handler)
     }
     this.onKeyUp = (event) => this.keys.delete(event.key)
+    this.onPointerDown = () => {
+      this.mouseIsDown = true
+    }
+    this.onPointerUp = () => {
+      this.mouseIsDown = false
+    }
 
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
+    window.addEventListener('pointerdown', this.onPointerDown)
+    window.addEventListener('pointerup', this.onPointerUp)
 
     loadFrames().then(() => {
       this.ready = true
@@ -139,13 +164,27 @@ export class Runtime {
     this.epoch += 1
     window.removeEventListener('keydown', this.onKeyDown)
     window.removeEventListener('keyup', this.onKeyUp)
+    window.removeEventListener('pointerdown', this.onPointerDown)
+    window.removeEventListener('pointerup', this.onPointerUp)
     cancelAnimationFrame(this.raf)
     this.stopSounds()
+    this.disableMic()
     this.listeners.clear()
   }
 
   setAssets(assets) {
     this.assets = assets
+  }
+
+  // The look the project opens with: a sprite from the library and a backdrop.
+  setStage({ costume, backdrop } = {}) {
+    if (costume) this.baseCostume = costume
+    if (backdrop) this.backdrop = backdrop
+    this.resetSprite()
+  }
+
+  stageState() {
+    return { costume: this.baseCostume, backdrop: this.backdrop }
   }
 
   // ---------------------------------------------------------------- state
@@ -156,7 +195,11 @@ export class Runtime {
       say: this.bubble,
       ready: this.ready,
       running: this.running,
-      music: this.music ? this.music.dataset.name || '' : '',
+      music: this.music ? this.music.dataset.name || '' : this.synthLoop ? SOUNDS[this.synthLoop.id].label : '',
+      backdrop: this.backdrop,
+      backdropSrc: this.backdropUrl(),
+      vars: { ...this.vars },
+      mic: Boolean(this.micAnalyser),
     }
   }
 
@@ -246,8 +289,9 @@ export class Runtime {
 
     const custom = this.customImageFor(this.sprite.costume)
     if (custom) {
-      const maxHeight = 348
-      const scale = Math.min(maxHeight / custom.height, 400 / custom.width)
+      if (!custom.width || !custom.height) return
+      const maxHeight = 300
+      const scale = Math.min(maxHeight / custom.height, 380 / custom.width)
       const width = custom.width * scale
       const height = custom.height * scale
       ctx.drawImage(custom, CANVAS_W / 2 - width / 2, FLOOR_Y - height, width, height)
@@ -263,12 +307,21 @@ export class Runtime {
   customImageFor(costumeId) {
     if (!costumeId || costumeId === ELF_COSTUME) return null
     if (this.customImages.has(costumeId)) return this.customImages.get(costumeId)
-    const asset = this.assets.find((item) => item.kind === 'costume' && item.id === costumeId)
-    if (!asset) return null
+    const builtIn = spriteImage(costumeId)
+    const asset = builtIn ? null : this.assets.find((item) => item.kind === 'costume' && item.id === costumeId)
+    if (!builtIn && !asset) return null
     const image = new Image()
-    image.src = asset.dataUrl
+    image.src = builtIn || asset.dataUrl
     this.customImages.set(costumeId, image)
     return image
+  }
+
+  // Built-in backdrops are inline SVG; uploads resolve to their stored data URL.
+  backdropUrl() {
+    const builtIn = backdropImage(this.backdrop)
+    if (builtIn) return builtIn
+    const asset = this.assets.find((item) => item.id === this.backdrop)
+    return asset ? asset.dataUrl : null
   }
 
   // ------------------------------------------------------------- execution
@@ -294,6 +347,7 @@ export class Runtime {
   async run(programs) {
     this.stopSounds()
     this.resetSprite()
+    this.startedAt = performance.now()
     const wrapped = this.makePrograms(programs)
     this.running = true
     this.emit()
@@ -324,7 +378,7 @@ export class Runtime {
   }
 
   resetSprite() {
-    this.sprite = { x: 0, y: 0, dir: 90, size: 100, visible: true, costume: ELF_COSTUME }
+    this.sprite = { x: 0, y: 0, dir: 90, size: 100, visible: true, costume: this.baseCostume }
     this.bubble = null
     this.startAnim('idle', { loop: true })
     this.emit()
@@ -384,6 +438,12 @@ export class Runtime {
 
   async turn(degrees) {
     this.sprite.dir = (((this.sprite.dir + Number(degrees)) % 360) + 360) % 360
+    this.emit()
+    await this.nextFrame()
+  }
+
+  async point(degrees) {
+    this.sprite.dir = (((Number(degrees) || 0) % 360) + 360) % 360
     this.emit()
     await this.nextFrame()
   }
@@ -484,6 +544,11 @@ export class Runtime {
     this.emit()
   }
 
+  switchBackdrop(id) {
+    this.backdrop = id || DEFAULT_BACKDROP
+    this.emit()
+  }
+
   nextCostume() {
     const choices = costumeChoices(this.assets).map((entry) => entry[1])
     const index = choices.indexOf(this.sprite.costume)
@@ -569,23 +634,44 @@ export class Runtime {
   }
 
   async playSound(name) {
+    if (isSynthSound(name)) {
+      await playSynth(name)
+      return
+    }
     const audio = this.audioFor(name)
     if (!audio) return
-    this.stopSounds()
+    if (TRACKS[name]) {
+      // Music tracks take over the stage; effects play on top of them.
+      this.stopSounds()
+      audio.loop = false
+      audio.currentTime = 0
+      this.music = audio
+      this.emit()
+      audio.play().catch(() => {})
+      while (this.music === audio && !audio.paused && !audio.ended) {
+        await this.wait(0.05)
+      }
+      return
+    }
     audio.loop = false
     audio.currentTime = 0
-    this.music = audio
-    this.emit()
     audio.play().catch(() => {})
-    while (this.music === audio && !audio.paused && !audio.ended) {
+    while (!audio.paused && !audio.ended) {
       await this.wait(0.05)
     }
   }
 
   loopSound(name) {
+    this.stopSounds()
+    if (isSynthSound(name)) {
+      const gap = Math.max(180, synthDuration(name) * 1000)
+      startSynth(name)
+      this.synthLoop = { id: name, timer: setInterval(() => startSynth(name), gap) }
+      this.emit()
+      return
+    }
     const audio = this.audioFor(name)
     if (!audio) return
-    this.stopSounds()
     audio.loop = true
     audio.currentTime = 0
     this.music = audio
@@ -594,6 +680,10 @@ export class Runtime {
   }
 
   stopSounds() {
+    if (this.synthLoop) {
+      clearInterval(this.synthLoop.timer)
+      this.synthLoop = null
+    }
     for (const audio of this.audioCache.values()) {
       audio.pause()
       audio.loop = false
@@ -621,15 +711,94 @@ export class Runtime {
     return Math.round(this.pointer.y)
   }
 
+  mouseDown() {
+    return this.mouseIsDown
+  }
+
+  timer() {
+    return Number(((performance.now() - this.startedAt) / 1000).toFixed(2))
+  }
+
+  resetTimer() {
+    this.startedAt = performance.now()
+  }
+
+  current(unit) {
+    const now = new Date()
+    switch (unit) {
+      case 'YEAR':
+        return now.getFullYear()
+      case 'MONTH':
+        return now.getMonth() + 1
+      case 'DATE':
+        return now.getDate()
+      case 'DAY':
+        return now.getDay() + 1
+      case 'HOUR':
+        return now.getHours()
+      case 'MINUTE':
+        return now.getMinutes()
+      case 'SECOND':
+        return now.getSeconds()
+      default:
+        return 0
+    }
+  }
+
+  async enableMic() {
+    if (this.micAnalyser) return true
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const ctx = audioContext()
+      if (!ctx) return false
+      const source = ctx.createMediaStreamSource(stream)
+      const analyser = ctx.createAnalyser()
+      analyser.fftSize = 1024
+      source.connect(analyser)
+      this.micStream = stream
+      this.micAnalyser = analyser
+      this.micData = new Uint8Array(analyser.fftSize)
+      this.emit()
+      return true
+    } catch (error) {
+      console.warn('[blockwave] microphone not available', error)
+      return false
+    }
+  }
+
+  disableMic() {
+    if (this.micStream) {
+      for (const track of this.micStream.getTracks()) track.stop()
+    }
+    this.micStream = null
+    this.micAnalyser = null
+    this.micData = null
+    this.emit()
+  }
+
+  loudness() {
+    if (!this.micAnalyser || !this.micData) return 0
+    this.micAnalyser.getByteTimeDomainData(this.micData)
+    let sum = 0
+    for (const value of this.micData) {
+      const centred = (value - 128) / 128
+      sum += centred * centred
+    }
+    const rms = Math.sqrt(sum / this.micData.length)
+    return Math.min(100, Math.round(rms * 220))
+  }
+
   // -------------------------------------------------------------- variables
 
   setVar(name, value) {
     this.vars[name] = value
+    this.emit()
   }
 
   changeVar(name, delta) {
     const current = Number(this.vars[name]) || 0
     this.vars[name] = current + (Number(delta) || 0)
+    this.emit()
   }
 
   getVar(name) {

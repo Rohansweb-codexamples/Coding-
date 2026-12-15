@@ -54,6 +54,8 @@ g.forBlock.motion_changeyby = (block, generator) =>
   statement(`rt.changeY(${num(block, generator, 'DY', '10')})`)
 g.forBlock.motion_sety = (block, generator) =>
   statement(`rt.setY(${num(block, generator, 'Y', '0')})`)
+g.forBlock.motion_pointindirection = (block, generator) =>
+  statement(`await rt.point(${num(block, generator, 'DEGREES', '90')})`)
 g.forBlock.motion_ifonedgebounce = () => statement('await rt.bounce()')
 
 // ------------------------------------------------------------------ looks
@@ -76,6 +78,8 @@ g.forBlock.looks_changesizeby = (block, generator) =>
 g.forBlock.looks_nextcostume = () => statement('rt.nextCostume()')
 g.forBlock.looks_switchcostumeto = (block) =>
   statement(`rt.switchCostume(${quote(block.getFieldValue('COSTUME'))})`)
+g.forBlock.looks_switchbackdrop = (block) =>
+  statement(`rt.switchBackdrop(${quote(block.getFieldValue('BACKDROP'))})`)
 
 // ------------------------------------------------------------------ sound
 g.forBlock.sound_play = (block) =>
@@ -87,6 +91,30 @@ g.forBlock.sound_stopallsounds = () => statement('rt.stopSounds()')
 g.forBlock.control_wait = (block, generator) =>
   statement(`await rt.wait(${num(block, generator, 'SECS', '1')})`)
 g.forBlock.control_stopall = () => statement('rt.stopAll()')
+
+g.forBlock.control_if = (block, generator) => {
+  const condition = generator.valueToCode(block, 'CONDITION', NONE) || 'false'
+  const body = generator.statementToCode(block, 'DO') || ''
+  return `if (${condition}) {\n${body}}\n`
+}
+
+g.forBlock.control_if_else = (block, generator) => {
+  const condition = generator.valueToCode(block, 'CONDITION', NONE) || 'false'
+  const body = generator.statementToCode(block, 'DO') || ''
+  const alternate = generator.statementToCode(block, 'ELSE') || ''
+  return `if (${condition}) {\n${body}} else {\n${alternate}}\n`
+}
+
+g.forBlock.control_waituntil = (block, generator) => {
+  const condition = generator.valueToCode(block, 'CONDITION', NONE) || 'false'
+  return `while (!(${condition})) {\n  await rt.tick();\n}\n`
+}
+
+g.forBlock.control_repeat_until = (block, generator) => {
+  const condition = generator.valueToCode(block, 'CONDITION', NONE) || 'false'
+  const body = generator.statementToCode(block, 'DO') || ''
+  return `while (!(${condition})) {\n  await rt.tick();\n${body}}\n`
+}
 
 // Loops get an explicit yield so a long or empty loop keeps the page alive.
 g.forBlock.controls_forever = (block, generator) => {
@@ -114,6 +142,11 @@ g.forBlock.sensing_keypressed = (block) => [
   0,
 ]
 g.forBlock.sensing_touchingedge = () => ['rt.touchingEdge()', 0]
+g.forBlock.sensing_mousedown = () => ['rt.mouseDown()', 0]
+g.forBlock.sensing_timer = () => ['rt.timer()', 0]
+g.forBlock.sensing_resettimer = () => statement('rt.resetTimer()')
+g.forBlock.sensing_current = (block) => [`rt.current(${quote(block.getFieldValue('UNIT'))})`, 0]
+g.forBlock.sensing_loudness = () => ['rt.loudness()', 0]
 g.forBlock.sensing_mousex = () => ['rt.mouseX()', 0]
 g.forBlock.sensing_mousey = () => ['rt.mouseY()', 0]
 
@@ -128,7 +161,7 @@ g.forBlock.math_change = (block, generator) =>
   statement(`rt.changeVar(${quote(block.getFieldValue('VAR'))}, ${num(block, generator, 'DELTA', '1')})`)
 
 const HAT_LABELS = {
-  event_whenflagclicked: 'when 🏁 clicked',
+  event_whenflagclicked: 'when start clicked',
   event_whenkeypressed: 'when key pressed',
   event_whenthisspriteclicked: 'when this sprite clicked',
 }
@@ -167,7 +200,7 @@ export function codeFor(workspace) {
     chunks.push(`// ${label}${extra}\nasync (rt) => {\n${body}}`)
   }
   if (!chunks.length) {
-    return '// Drag a “when 🏁 clicked” block into the workspace to start.\n// Then snap dance blocks underneath it and press ▶ Run.'
+    return '// Drag a “when start clicked” block into the workspace to start.\n// Then snap blocks underneath it and press Run.'
   }
   return chunks.join('\n\n')
 }

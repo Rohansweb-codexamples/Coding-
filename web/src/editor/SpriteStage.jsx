@@ -38,7 +38,7 @@ export default function SpriteStage({ runtime, className = '', onSpriteClick }) 
     return () => observer.disconnect()
   }, [])
 
-  const { sprite, say } = snap
+  const { sprite, say, backdropSrc } = snap
   const anchorLeft = `calc(50% + ${sprite.x}px)`
   const groundBottom = sprite.y + FLOOR_LIFT
   const sizeFactor = sprite.size / 100
@@ -56,10 +56,14 @@ export default function SpriteStage({ runtime, className = '', onSpriteClick }) 
     <div
       ref={wrapRef}
       className={`stage ${className}`}
+      data-backdrop={backdropSrc ? 'true' : 'false'}
       onMouseMove={handlePointer}
       onTouchMove={handlePointer}
     >
       <div className="stage-inner" style={{ transform: `scale(${scale})` }}>
+        {backdropSrc && (
+          <div className="stage-backdrop" style={{ backgroundImage: `url("${backdropSrc}")` }} />
+        )}
         <div className="stage-glow stage-glow--pink" data-active={snap.running} />
         <div className="stage-glow stage-glow--cyan" data-active={snap.running} />
         <div className="stage-floor" />

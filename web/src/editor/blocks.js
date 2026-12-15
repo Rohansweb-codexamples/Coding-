@@ -3,11 +3,10 @@
 import * as Blockly from 'blockly'
 import 'blockly/blocks'
 import { MOVES, DANCE_MOVES, POSES } from './elfFrames.js'
-import { costumeChoices, soundChoices } from './assets.js'
+import { costumeChoices, soundChoices, backdropChoices } from './assets.js'
 
 export const COLORS = {
   events: '#FFBF00',
-  dance: '#E64BA0',
   motion: '#4C97FF',
   looks: '#9966FF',
   sound: '#CF63CF',
@@ -15,6 +14,7 @@ export const COLORS = {
   sensing: '#5CB1D6',
   operators: '#59C059',
   variables: '#FF8C1A',
+  dance: '#E64BA0',
 }
 
 const moveOptions = DANCE_MOVES.map((id) => [MOVES[id].label, id])
@@ -29,7 +29,22 @@ const keyOptions = [
   ['a', 'a'],
   ['b', 'b'],
   ['c', 'c'],
+  ['d', 'd'],
+  ['s', 's'],
+  ['w', 'w'],
+  ['x', 'x'],
+  ['z', 'z'],
   ['enter', 'enter'],
+]
+
+const currentOptions = [
+  ['year', 'YEAR'],
+  ['month', 'MONTH'],
+  ['date', 'DATE'],
+  ['day of week', 'DAY'],
+  ['hour', 'HOUR'],
+  ['minute', 'MINUTE'],
+  ['second', 'SECOND'],
 ]
 
 // Dynamic dropdowns: the options function is re-evaluated every time the menu
@@ -45,11 +60,11 @@ Blockly.common.defineBlocksWithJsonArray([
   {
     type: 'event_whenflagclicked',
     message0: 'when %1 clicked',
-    args0: [{ type: 'field_label', text: '🏁' }],
+    args0: [{ type: 'field_label', name: 'START', text: 'start' }],
     message1: '%1',
     args1: [{ type: 'input_statement', name: 'DO' }],
     colour: COLORS.events,
-    tooltip: 'Starts this stack when the green flag is clicked.',
+    tooltip: 'Starts this stack when the start button is pressed.',
   },
   {
     type: 'event_whenkeypressed',
@@ -67,48 +82,6 @@ Blockly.common.defineBlocksWithJsonArray([
     colour: COLORS.events,
   },
 
-  // -------------------------------------------------------------- dance
-  {
-    type: 'dance_move',
-    message0: 'dance %1',
-    args0: [{ type: 'field_dropdown', name: 'MOVE', options: moveOptions }],
-    previousStatement: null,
-    nextStatement: null,
-    colour: COLORS.dance,
-    tooltip: 'The elf performs one move — exactly four beats long.',
-  },
-  {
-    type: 'dance_freestyle',
-    message0: 'dance freestyle until stopped',
-    previousStatement: null,
-    nextStatement: null,
-    colour: COLORS.dance,
-    tooltip: 'Keeps throwing random moves until the stop button.',
-  },
-  {
-    type: 'dance_stop',
-    message0: 'stop dancing',
-    previousStatement: null,
-    nextStatement: null,
-    colour: COLORS.dance,
-  },
-  {
-    type: 'dance_pose',
-    message0: 'hold pose %1',
-    args0: [{ type: 'field_dropdown', name: 'POSE', options: poseOptions }],
-    previousStatement: null,
-    nextStatement: null,
-    colour: COLORS.dance,
-  },
-  {
-    type: 'dance_waitbeat',
-    message0: 'wait for next beat',
-    previousStatement: null,
-    nextStatement: null,
-    colour: COLORS.dance,
-    tooltip: 'Lines your code up with the music.',
-  },
-
   // ------------------------------------------------------------- motion
   {
     type: 'motion_movesteps',
@@ -120,7 +93,7 @@ Blockly.common.defineBlocksWithJsonArray([
   },
   {
     type: 'motion_turnright',
-    message0: 'turn ↻ %1 degrees',
+    message0: 'turn right %1 degrees',
     args0: [{ type: 'input_value', name: 'DEGREES' }],
     previousStatement: null,
     nextStatement: null,
@@ -128,11 +101,20 @@ Blockly.common.defineBlocksWithJsonArray([
   },
   {
     type: 'motion_turnleft',
-    message0: 'turn ↺ %1 degrees',
+    message0: 'turn left %1 degrees',
     args0: [{ type: 'input_value', name: 'DEGREES' }],
     previousStatement: null,
     nextStatement: null,
     colour: COLORS.motion,
+  },
+  {
+    type: 'motion_pointindirection',
+    message0: 'point in direction %1',
+    args0: [{ type: 'input_value', name: 'DEGREES' }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.motion,
+    tooltip: '90 points right, 0 points up, 180 points left.',
   },
   {
     type: 'motion_gotoxy',
@@ -305,11 +287,54 @@ Blockly.common.defineBlocksWithJsonArray([
     colour: COLORS.control,
   },
   {
+    type: 'control_if',
+    message0: 'if %1 then',
+    args0: [{ type: 'input_value', name: 'CONDITION', check: 'Boolean' }],
+    message1: '%1',
+    args1: [{ type: 'input_statement', name: 'DO' }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.control,
+    tooltip: 'Runs the blocks inside only when the condition is true.',
+  },
+  {
+    type: 'control_if_else',
+    message0: 'if %1 then',
+    args0: [{ type: 'input_value', name: 'CONDITION', check: 'Boolean' }],
+    message1: '%1',
+    args1: [{ type: 'input_statement', name: 'DO' }],
+    message2: 'else',
+    message3: '%1',
+    args3: [{ type: 'input_statement', name: 'ELSE' }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.control,
+    tooltip: 'Picks one of two paths, depending on the condition.',
+  },
+  {
+    type: 'control_waituntil',
+    message0: 'wait until %1',
+    args0: [{ type: 'input_value', name: 'CONDITION', check: 'Boolean' }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.control,
+  },
+  {
+    type: 'control_repeat_until',
+    message0: 'repeat until %1',
+    args0: [{ type: 'input_value', name: 'CONDITION', check: 'Boolean' }],
+    message1: '%1',
+    args1: [{ type: 'input_statement', name: 'DO' }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.control,
+  },
+  {
     type: 'control_stopall',
     message0: 'stop all scripts',
     previousStatement: null,
     colour: COLORS.control,
-    tooltip: 'Stops every script, like the red stop button.',
+    tooltip: 'Stops every script, like the stop button.',
   },
 
   // ------------------------------------------------------------ sensing
@@ -317,6 +342,12 @@ Blockly.common.defineBlocksWithJsonArray([
     type: 'sensing_keypressed',
     message0: 'key %1 pressed?',
     args0: [{ type: 'field_dropdown', name: 'KEY', options: keyOptions }],
+    output: 'Boolean',
+    colour: COLORS.sensing,
+  },
+  {
+    type: 'sensing_mousedown',
+    message0: 'mouse down?',
     output: 'Boolean',
     colour: COLORS.sensing,
   },
@@ -338,9 +369,80 @@ Blockly.common.defineBlocksWithJsonArray([
     output: 'Number',
     colour: COLORS.sensing,
   },
+  {
+    type: 'sensing_timer',
+    message0: 'timer',
+    output: 'Number',
+    colour: COLORS.sensing,
+    tooltip: 'Seconds since the last start or reset.',
+  },
+  {
+    type: 'sensing_resettimer',
+    message0: 'reset timer',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.sensing,
+  },
+  {
+    type: 'sensing_current',
+    message0: 'current %1',
+    args0: [{ type: 'field_dropdown', name: 'UNIT', options: currentOptions }],
+    output: 'Number',
+    colour: COLORS.sensing,
+  },
+  {
+    type: 'sensing_loudness',
+    message0: 'loudness',
+    output: 'Number',
+    colour: COLORS.sensing,
+    tooltip: 'How loud it is right now. Needs the microphone button on the stage.',
+  },
+
+  // -------------------------------------------------------------- dance
+  {
+    type: 'dance_move',
+    message0: 'dance %1',
+    args0: [{ type: 'field_dropdown', name: 'MOVE', options: moveOptions }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.dance,
+    tooltip: 'The elf performs one move — exactly four beats long.',
+  },
+  {
+    type: 'dance_freestyle',
+    message0: 'dance freestyle until stopped',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.dance,
+    tooltip: 'Keeps throwing random moves until the stop button.',
+  },
+  {
+    type: 'dance_stop',
+    message0: 'stop dancing',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.dance,
+  },
+  {
+    type: 'dance_pose',
+    message0: 'hold pose %1',
+    args0: [{ type: 'field_dropdown', name: 'POSE', options: poseOptions }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.dance,
+  },
+  {
+    type: 'dance_waitbeat',
+    message0: 'wait for next beat',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.dance,
+    tooltip: 'Lines your code up with the music.',
+  },
 ])
 
-// Costume dropdown is defined by hand because its options are dynamic.
+// Costume and backdrop dropdowns are defined by hand because their options are
+// dynamic — they list every built-in sprite plus the project's own uploads.
 Blockly.common.defineBlocks({
   looks_switchcostumeto: {
     init() {
@@ -357,12 +459,31 @@ Blockly.common.defineBlocks({
         previousStatement: null,
         nextStatement: null,
         colour: COLORS.looks,
+        tooltip: 'Changes the sprite to any look in the sprite library.',
+      })
+    },
+  },
+  looks_switchbackdrop: {
+    init() {
+      this.jsonInit({
+        type: 'looks_switchbackdrop',
+        message0: 'switch backdrop to %1',
+        args0: [
+          {
+            type: 'field_dropdown',
+            name: 'BACKDROP',
+            options: () => backdropChoices(assetSource()),
+          },
+        ],
+        previousStatement: null,
+        nextStatement: null,
+        colour: COLORS.looks,
       })
     },
   },
 })
 
-export const theme = Blockly.Theme.defineTheme('elfcode', {
+export const theme = Blockly.Theme.defineTheme('blockwave', {
   base: Blockly.Themes.Classic,
   componentStyles: {
     workspaceBackgroundColour: '#f7f8fd',
@@ -398,29 +519,14 @@ export const toolbox = {
     },
     {
       kind: 'category',
-      name: 'Dance',
-      colour: COLORS.dance,
-      contents: [
-        { kind: 'block', type: 'dance_move' },
-        { kind: 'block', type: 'dance_pose' },
-        { kind: 'block', type: 'dance_freestyle' },
-        { kind: 'block', type: 'dance_waitbeat' },
-        { kind: 'block', type: 'dance_stop' },
-      ],
-    },
-    {
-      kind: 'category',
       name: 'Motion',
       colour: COLORS.motion,
       contents: [
         { kind: 'block', type: 'motion_movesteps', inputs: { STEPS: number(10) } },
         { kind: 'block', type: 'motion_turnright', inputs: { DEGREES: number(15) } },
         { kind: 'block', type: 'motion_turnleft', inputs: { DEGREES: number(15) } },
-        {
-          kind: 'block',
-          type: 'motion_gotoxy',
-          inputs: { X: number(0), Y: number(0) },
-        },
+        { kind: 'block', type: 'motion_pointindirection', inputs: { DEGREES: number(90) } },
+        { kind: 'block', type: 'motion_gotoxy', inputs: { X: number(0), Y: number(0) } },
         {
           kind: 'block',
           type: 'motion_glidesecstoxy',
@@ -443,6 +549,7 @@ export const toolbox = {
         { kind: 'block', type: 'looks_thinkforsecs', inputs: { MESSAGE: word('Hmm…'), SECS: number(2) } },
         { kind: 'block', type: 'looks_switchcostumeto' },
         { kind: 'block', type: 'looks_nextcostume' },
+        { kind: 'block', type: 'looks_switchbackdrop' },
         { kind: 'block', type: 'looks_setsizeto', inputs: { SIZE: number(100) } },
         { kind: 'block', type: 'looks_changesizeby', inputs: { CHANGE: number(10) } },
         { kind: 'block', type: 'looks_show' },
@@ -466,8 +573,11 @@ export const toolbox = {
       contents: [
         { kind: 'block', type: 'control_wait', inputs: { SECS: number(1) } },
         { kind: 'block', type: 'controls_repeat_ext', inputs: { TIMES: number(4) } },
+        { kind: 'block', type: 'control_if' },
+        { kind: 'block', type: 'control_if_else' },
+        { kind: 'block', type: 'control_waituntil' },
+        { kind: 'block', type: 'control_repeat_until' },
         { kind: 'block', type: 'controls_whileUntil' },
-        { kind: 'block', type: 'controls_if' },
         { kind: 'block', type: 'controls_forever' },
         { kind: 'block', type: 'control_stopall' },
       ],
@@ -478,9 +588,14 @@ export const toolbox = {
       colour: COLORS.sensing,
       contents: [
         { kind: 'block', type: 'sensing_keypressed' },
+        { kind: 'block', type: 'sensing_mousedown' },
         { kind: 'block', type: 'sensing_touchingedge' },
         { kind: 'block', type: 'sensing_mousex' },
         { kind: 'block', type: 'sensing_mousey' },
+        { kind: 'block', type: 'sensing_timer' },
+        { kind: 'block', type: 'sensing_resettimer' },
+        { kind: 'block', type: 'sensing_current' },
+        { kind: 'block', type: 'sensing_loudness' },
       ],
     },
     {
@@ -493,6 +608,8 @@ export const toolbox = {
         { kind: 'block', type: 'logic_operation' },
         { kind: 'block', type: 'logic_negate' },
         { kind: 'block', type: 'math_random_int', inputs: { FROM: number(1), TO: number(10) } },
+        { kind: 'block', type: 'math_round', inputs: { NUM: number(1.4) } },
+        { kind: 'block', type: 'math_modulo', inputs: { DIVIDEND: number(10), DIVISOR: number(3) } },
         { kind: 'block', type: 'text_join' },
       ],
     },
@@ -504,6 +621,18 @@ export const toolbox = {
         { kind: 'block', type: 'variables_set', fields: { VAR: 'score' }, inputs: { VALUE: number(0) } },
         { kind: 'block', type: 'math_change', fields: { VAR: 'score' }, inputs: { DELTA: number(1) } },
         { kind: 'block', type: 'variables_get', fields: { VAR: 'score' } },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Dance',
+      colour: COLORS.dance,
+      contents: [
+        { kind: 'block', type: 'dance_move' },
+        { kind: 'block', type: 'dance_pose' },
+        { kind: 'block', type: 'dance_freestyle' },
+        { kind: 'block', type: 'dance_waitbeat' },
+        { kind: 'block', type: 'dance_stop' },
       ],
     },
   ],
