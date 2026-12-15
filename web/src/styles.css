@@ -2438,3 +2438,52 @@ a {
   font-weight: 800;
   margin-right: 4px;
 }
+
+
+/* Project publishing */
+.publish-button {
+  min-width: 104px;
+}
+.publish-panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 18px 14px;
+  padding: 14px 16px;
+  border: 1px solid rgba(62, 224, 139, 0.38);
+  border-radius: 16px;
+  background: linear-gradient(110deg, rgba(47, 208, 124, 0.13), rgba(255, 255, 255, 0.035));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+}
+.publish-panel__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 170px;
+  flex: 1;
+}
+.publish-panel__copy strong {
+  color: var(--green);
+  font-size: 14px;
+}
+.publish-panel__copy span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.publish-panel input {
+  flex: 2;
+  min-width: 120px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .publish-panel { flex-wrap: wrap; }
+  .publish-panel__copy { flex-basis: 100%; }
+  .publish-panel input { flex-basis: 100%; }
+}
