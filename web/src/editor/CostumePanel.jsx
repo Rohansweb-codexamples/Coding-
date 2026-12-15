@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import AssetPicker from './AssetPicker.jsx'
+import LibraryModal from './LibraryModal.jsx'
 import UploadButton from './UploadButton.jsx'
 import { costumeLabel, spriteArtStyle } from './assets.js'
 
@@ -47,7 +48,7 @@ export default function CostumePanel({ sprite, assets, onChange, onUpload }) {
       </div>
 
       {picking && (
-        <div className="asset-panel__picker">
+        <LibraryModal title="Costume library" onClose={() => setPicking(false)}>
           <AssetPicker
             mode="costumes"
             assets={assets}
@@ -55,7 +56,7 @@ export default function CostumePanel({ sprite, assets, onChange, onUpload }) {
             lead="Click a look to add it to this sprite."
             onPick={addCostume}
           />
-        </div>
+        </LibraryModal>
       )}
 
       <ul className="asset-list">
