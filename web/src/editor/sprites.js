@@ -46,6 +46,16 @@ export const SPRITES = {
   },
 
   // -------------------------------------------------------------- Christmas
+  'worker-elf-1': { label: 'Workshop elf 1', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-1-front.svg' },
+  'worker-elf-2': { label: 'Workshop elf 2', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-2-front.svg' },
+  'worker-elf-3': { label: 'Workshop elf 3', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-3-front.svg' },
+  'worker-elf-4': { label: 'Workshop elf 4', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-4-front.svg' },
+  'worker-elf-5': { label: 'Workshop elf 5', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-5-front.svg' },
+  'worker-elf-6': { label: 'Workshop elf 6', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/elf-6-front.svg' },
+  'tree-elf': { label: 'Tree workshop elf', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmasgames/main/public/google-santa-village/tree-elf.svg' },
+  'reindeer-real': { label: 'Reindeer', group: 'Christmas', svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/01-reindeer.png' },
+  'rudolph': { label: 'Rudolph', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/rudolph.svg' },
+  'sleigh': { label: 'Santa’s sleigh', group: 'Christmas', svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/sleigh-empty.svg' },
   santa: {
     label: 'Santa',
     group: 'Christmas',
@@ -393,9 +403,30 @@ export const COSTUME_CHOICES = SPRITE_GROUPS.flatMap((group) =>
 
 // ------------------------------------------------------------------ backdrops
 
-export const BACKDROP_GROUPS = ['Simple', 'Outdoors', 'Space', 'Stage']
+export const BACKDROP_GROUPS = ['Simple', 'Outdoors', 'Space', 'Stage', 'Christmas']
 
 export const BACKDROPS = {
+  'north-pole-village': {
+    label: 'North Pole village',
+    group: 'Christmas',
+    svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/Whimsical%20North%20Pole%20Christmas%20Village.png',
+  },
+  'xmas-background': {
+    label: 'Christmas world',
+    group: 'Christmas',
+    svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmas/main/Background.jpg',
+  },
+  'santa-workshop': {
+    label: 'Santa’s workshop',
+    group: 'Christmas',
+    svg: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/scenes/elfexpress/img/workshop-bg.svg',
+  },
+  'santa-village-trees': {
+    label: 'Santa Tracker forest',
+    group: 'Christmas',
+    svg: 'https://raw.githubusercontent.com/Rohansweb-codexamples/Xmasgames/main/public/elf-jam-band/google-assets/background-trees.svg',
+  },
+
   plain: {
     label: 'Plain white',
     group: 'Simple',
