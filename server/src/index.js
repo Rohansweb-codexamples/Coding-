@@ -64,7 +64,9 @@ async function listProjects() {
         name: project.name,
         createdAt: project.createdAt,
         updatedAt: project.updatedAt,
-        blockCount: countBlocks(project.blocks),
+        blockCount: Array.isArray(project.sprites)
+          ? project.sprites.reduce((total, sprite) => total + countBlocks(sprite && sprite.blocks), 0)
+          : countBlocks(project.blocks),
         assetCount: Array.isArray(project.assets) ? project.assets.length : 0,
       })
     } catch {
@@ -94,6 +96,9 @@ app.post('/api/projects', async (req, res, next) => {
       id: randomUUID().replace(/-/g, '').slice(0, 20),
       name,
       blocks: req.body?.blocks ?? { blocks: { languageVersion: 0, blocks: [] } },
+      sprites: Array.isArray(req.body?.sprites) ? req.body.sprites : [],
+      backdrops: Array.isArray(req.body?.backdrops) ? req.body.backdrops : [],
+      backdrop: typeof req.body?.backdrop === 'string' ? req.body.backdrop : undefined,
       assets: Array.isArray(req.body?.assets) ? req.body.assets : [],
       createdAt: now,
       updatedAt: now,
@@ -135,6 +140,9 @@ app.put('/api/projects/:id', async (req, res, next) => {
       ...existing,
       name: typeof req.body?.name === 'string' ? req.body.name.slice(0, 80) : existing.name,
       blocks: req.body?.blocks ?? existing.blocks,
+      sprites: Array.isArray(req.body?.sprites) ? req.body.sprites : existing.sprites,
+      backdrops: Array.isArray(req.body?.backdrops) ? req.body.backdrops : existing.backdrops,
+      backdrop: typeof req.body?.backdrop === 'string' ? req.body.backdrop : existing.backdrop,
       assets: Array.isArray(req.body?.assets) ? req.body.assets : existing.assets,
       updatedAt: new Date().toISOString(),
     }

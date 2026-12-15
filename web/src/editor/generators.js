@@ -14,6 +14,16 @@ const text = (block, generator, name, fallback) =>
   generator.valueToCode(block, name, NONE) || fallback
 const quote = (value) => JSON.stringify(String(value ?? ''))
 
+// Variable fields hold an id, but the runtime keys its values by name, so a
+// variable called "score" is the same "score" in every sprite and tutorial.
+const varName = (block) => {
+  const field = block.getField('VAR')
+  if (field && typeof field.getText === 'function') return field.getText()
+  const id = block.getFieldValue('VAR')
+  const variable = block.workspace && block.workspace.getVariableById(id)
+  return variable ? variable.name : id
+}
+
 const g = javascriptGenerator
 
 // Hats are the entry points; the runner uses the statement input directly.
@@ -80,12 +90,18 @@ g.forBlock.looks_switchcostumeto = (block) =>
   statement(`rt.switchCostume(${quote(block.getFieldValue('COSTUME'))})`)
 g.forBlock.looks_switchbackdrop = (block) =>
   statement(`rt.switchBackdrop(${quote(block.getFieldValue('BACKDROP'))})`)
+g.forBlock.looks_switchbackdroptoandwait = (block) =>
+  statement(`await rt.switchBackdropAndWait(${quote(block.getFieldValue('BACKDROP'))})`)
 
 // ------------------------------------------------------------------ sound
 g.forBlock.sound_play = (block) =>
   statement(`await rt.playSound(${quote(block.getFieldValue('SOUND'))})`)
 g.forBlock.sound_loop = (block) => statement(`rt.loopSound(${quote(block.getFieldValue('SOUND'))})`)
 g.forBlock.sound_stopallsounds = () => statement('rt.stopSounds()')
+g.forBlock.sound_setvolume = (block, generator) =>
+  statement(`rt.setVolume(${num(block, generator, 'VOLUME', '100')})`)
+g.forBlock.sound_changevolume = (block, generator) =>
+  statement(`rt.changeVolume(${num(block, generator, 'CHANGE', '10')})`)
 
 // ---------------------------------------------------------------- control
 g.forBlock.control_wait = (block, generator) =>
@@ -128,6 +144,12 @@ g.forBlock.controls_repeat_ext = (block, generator) => {
   return `for (let _n = 0; _n < ${times}; _n++) {\n  await rt.tick();\n${body}}\n`
 }
 
+g.forBlock.controls_repeat = (block, generator) => {
+  const times = Number(block.getFieldValue('TIMES')) || 0
+  const body = generator.statementToCode(block, 'DO') || ''
+  return `for (let _n = 0; _n < ${times}; _n++) {\n  await rt.tick();\n${body}}\n`
+}
+
 g.forBlock.controls_whileUntil = (block, generator) => {
   const until = block.getFieldValue('MODE') === 'UNTIL'
   let condition = generator.valueToCode(block, 'BOOL', NONE) || 'false'
@@ -142,6 +164,14 @@ g.forBlock.sensing_keypressed = (block) => [
   0,
 ]
 g.forBlock.sensing_touchingedge = () => ['rt.touchingEdge()', 0]
+g.forBlock.sensing_touchingsprite = (block) => [
+  `rt.touchingSprite(${quote(block.getFieldValue('TARGET'))})`,
+  0,
+]
+g.forBlock.sensing_distance = (block) => [
+  `rt.distanceTo(${quote(block.getFieldValue('TARGET'))})`,
+  0,
+]
 g.forBlock.sensing_mousedown = () => ['rt.mouseDown()', 0]
 g.forBlock.sensing_timer = () => ['rt.timer()', 0]
 g.forBlock.sensing_resettimer = () => statement('rt.resetTimer()')
@@ -151,14 +181,11 @@ g.forBlock.sensing_mousex = () => ['rt.mouseX()', 0]
 g.forBlock.sensing_mousey = () => ['rt.mouseY()', 0]
 
 // -------------------------------------------------------------- variables
-g.forBlock.variables_get = (block) => [
-  `rt.getVar(${quote(block.getFieldValue('VAR'))})`,
-  0,
-]
+g.forBlock.variables_get = (block) => [`rt.getVar(${quote(varName(block))})`, 0]
 g.forBlock.variables_set = (block, generator) =>
-  statement(`rt.setVar(${quote(block.getFieldValue('VAR'))}, ${num(block, generator, 'VALUE', '0')})`)
+  statement(`rt.setVar(${quote(varName(block))}, ${num(block, generator, 'VALUE', '0')})`)
 g.forBlock.math_change = (block, generator) =>
-  statement(`rt.changeVar(${quote(block.getFieldValue('VAR'))}, ${num(block, generator, 'DELTA', '1')})`)
+  statement(`rt.changeVar(${quote(varName(block))}, ${num(block, generator, 'DELTA', '1')})`)
 
 const HAT_LABELS = {
   event_whenflagclicked: 'when start clicked',

@@ -10,20 +10,71 @@ const HEAD_ROOM = 220
 // on the stage floor instead of the very bottom edge.
 const FLOOR_LIFT = 26
 
-export default function SpriteStage({ runtime, className = '', onSpriteClick }) {
-  const wrapRef = useRef(null)
+function SpriteArt({ runtime, sprite, selected, onSelect }) {
   const canvasRef = useRef(null)
-  const [scale, setScale] = useState(1)
-  const [snap, setSnap] = useState(() => runtime.snapshot())
-
-  useEffect(() => runtime.subscribe(setSnap), [runtime])
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return undefined
-    runtime.attachCanvas(canvas)
-    return () => runtime.detachCanvas()
-  }, [runtime])
+    runtime.attachCanvas(sprite.id, canvas)
+    return () => runtime.detachCanvas(sprite.id)
+  }, [runtime, sprite.id])
+
+  const anchorLeft = `calc(50% + ${sprite.x}px)`
+  const groundBottom = sprite.y + FLOOR_LIFT
+  const sizeFactor = sprite.size / 100
+
+  return (
+    <>
+      <div
+        className="sprite-shadow"
+        style={{ left: anchorLeft, bottom: `${groundBottom}px`, opacity: sprite.visible ? 1 : 0 }}
+      />
+      <div
+        className="sprite"
+        data-selected={selected}
+        style={{
+          left: anchorLeft,
+          bottom: `${groundBottom}px`,
+          transform: `translateX(-50%) rotate(${sprite.dir - 90}deg) scale(${sizeFactor})`,
+          opacity: sprite.visible ? 1 : 0,
+        }}
+        onClick={(event) => {
+          event.stopPropagation()
+          runtime.onSpriteClick(sprite.id)
+          onSelect(sprite.id)
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_W}
+          height={CANVAS_H}
+          style={{
+            width: CANVAS_CSS_W,
+            height: CANVAS_CSS_H,
+            left: -CANVAS_CSS_W / 2,
+            bottom: -FLOOR_OFFSET,
+          }}
+        />
+      </div>
+      {sprite.bubble && (
+        <div
+          className={`bubble bubble--${sprite.bubble.kind}`}
+          style={{ left: anchorLeft, bottom: `${groundBottom + HEAD_ROOM * sizeFactor}px` }}
+        >
+          {sprite.bubble.text}
+        </div>
+      )}
+    </>
+  )
+}
+
+export default function SpriteStage({ runtime, className = '', selectedId, onSelect }) {
+  const wrapRef = useRef(null)
+  const [scale, setScale] = useState(1)
+  const [snap, setSnap] = useState(() => runtime.snapshot())
+
+  useEffect(() => runtime.subscribe(setSnap), [runtime])
 
   useLayoutEffect(() => {
     const element = wrapRef.current
@@ -38,10 +89,7 @@ export default function SpriteStage({ runtime, className = '', onSpriteClick }) 
     return () => observer.disconnect()
   }, [])
 
-  const { sprite, say, backdropSrc } = snap
-  const anchorLeft = `calc(50% + ${sprite.x}px)`
-  const groundBottom = sprite.y + FLOOR_LIFT
-  const sizeFactor = sprite.size / 100
+  const { backdropSrc, sprites } = snap
 
   const handlePointer = (event) => {
     const element = wrapRef.current
@@ -70,45 +118,15 @@ export default function SpriteStage({ runtime, className = '', onSpriteClick }) 
         <div className="stage-beam stage-beam--one" data-active={snap.running} />
         <div className="stage-beam stage-beam--two" data-active={snap.running} />
 
-        <div
-          className="sprite-shadow"
-          style={{ left: anchorLeft, bottom: `${groundBottom}px`, opacity: sprite.visible ? 1 : 0 }}
-        />
-        <div
-          className="sprite"
-          style={{
-            left: anchorLeft,
-            bottom: `${groundBottom}px`,
-            transform: `translateX(-50%) rotate(${sprite.dir - 90}deg) scale(${sizeFactor})`,
-            opacity: sprite.visible ? 1 : 0,
-            cursor: 'pointer',
-          }}
-          onClick={() => {
-            runtime.onSpriteClick()
-            if (onSpriteClick) onSpriteClick()
-          }}
-        >
-          <canvas
-            ref={canvasRef}
-            width={CANVAS_W}
-            height={CANVAS_H}
-            style={{
-              width: CANVAS_CSS_W,
-              height: CANVAS_CSS_H,
-              left: -CANVAS_CSS_W / 2,
-              bottom: -FLOOR_OFFSET,
-            }}
+        {sprites.map((sprite) => (
+          <SpriteArt
+            key={sprite.id}
+            runtime={runtime}
+            sprite={sprite}
+            selected={sprite.id === selectedId}
+            onSelect={onSelect || (() => {})}
           />
-        </div>
-
-        {say && (
-          <div
-            className={`bubble bubble--${say.kind}`}
-            style={{ left: anchorLeft, bottom: `${groundBottom + HEAD_ROOM * sizeFactor}px` }}
-          >
-            {say.text}
-          </div>
-        )}
+        ))}
 
         {!snap.ready && <div className="stage-loading">Loading dance moves…</div>}
       </div>

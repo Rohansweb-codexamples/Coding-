@@ -5,7 +5,7 @@ import { codeFor, generatePrograms } from './generators.js'
 
 const EMPTY_STATE = { blocks: { languageVersion: 0, blocks: [] } }
 
-export default function BlockEditor({ initialState, onChange, onReady }) {
+export default function BlockEditor({ initialState, onChange, onReady, onClose }) {
   const hostRef = useRef(null)
   const workspaceRef = useRef(null)
 
@@ -87,6 +87,7 @@ export default function BlockEditor({ initialState, onChange, onReady }) {
       clearTimeout(timer)
       workspace.dispose()
       workspaceRef.current = null
+      if (onClose) onClose()
     }
     // The workspace is created once; project switching remounts the editor.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -55,6 +55,19 @@ export function setAssetSource(source) {
   assetSource = source
 }
 
+// The dropdowns follow the selected sprite: its own costumes, sounds and the
+// names of the sprites it can sense.
+let blockScope = { sprites: ['Sprite1'], sounds: [], costumes: [], backdrops: [] }
+
+export function setBlockScope(scope) {
+  blockScope = { ...blockScope, ...scope }
+}
+
+const spriteOptions = () => blockScope.sprites.map((name) => [name, name])
+const costumeOptions = () => costumeChoices(assetSource(), blockScope.costumes)
+const backdropOptions = () => backdropChoices(assetSource(), blockScope.backdrops)
+const soundOptions = () => soundChoices(assetSource(), blockScope.sounds)
+
 Blockly.common.defineBlocksWithJsonArray([
   // ------------------------------------------------------------- events
   {
@@ -251,12 +264,21 @@ Blockly.common.defineBlocksWithJsonArray([
     nextStatement: null,
     colour: COLORS.looks,
   },
+  {
+    type: 'looks_switchbackdroptoandwait',
+    message0: 'switch backdrop to %1 and wait',
+    args0: [{ type: 'field_dropdown', name: 'BACKDROP', options: () => backdropOptions() }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.looks,
+    tooltip: 'Changes the stage backdrop, then carries on.',
+  },
 
   // -------------------------------------------------------------- sound
   {
     type: 'sound_play',
     message0: 'play sound %1 until done',
-    args0: [{ type: 'field_dropdown', name: 'SOUND', options: () => soundChoices(assetSource()) }],
+    args0: [{ type: 'field_dropdown', name: 'SOUND', options: () => soundOptions() }],
     previousStatement: null,
     nextStatement: null,
     colour: COLORS.sound,
@@ -264,7 +286,7 @@ Blockly.common.defineBlocksWithJsonArray([
   {
     type: 'sound_loop',
     message0: 'start sound %1 on a loop',
-    args0: [{ type: 'field_dropdown', name: 'SOUND', options: () => soundChoices(assetSource()) }],
+    args0: [{ type: 'field_dropdown', name: 'SOUND', options: () => soundOptions() }],
     previousStatement: null,
     nextStatement: null,
     colour: COLORS.sound,
@@ -272,6 +294,22 @@ Blockly.common.defineBlocksWithJsonArray([
   {
     type: 'sound_stopallsounds',
     message0: 'stop all sounds',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.sound,
+  },
+  {
+    type: 'sound_setvolume',
+    message0: 'set volume to %1 %%',
+    args0: [{ type: 'input_value', name: 'VOLUME' }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLORS.sound,
+  },
+  {
+    type: 'sound_changevolume',
+    message0: 'change volume by %1',
+    args0: [{ type: 'input_value', name: 'CHANGE' }],
     previousStatement: null,
     nextStatement: null,
     colour: COLORS.sound,
@@ -355,6 +393,21 @@ Blockly.common.defineBlocksWithJsonArray([
     type: 'sensing_touchingedge',
     message0: 'touching edge?',
     output: 'Boolean',
+    colour: COLORS.sensing,
+  },
+  {
+    type: 'sensing_touchingsprite',
+    message0: 'touching %1 ?',
+    args0: [{ type: 'field_dropdown', name: 'TARGET', options: () => spriteOptions() }],
+    output: 'Boolean',
+    colour: COLORS.sensing,
+    tooltip: 'True when this sprite overlaps another sprite on the stage.',
+  },
+  {
+    type: 'sensing_distance',
+    message0: 'distance to %1',
+    args0: [{ type: 'field_dropdown', name: 'TARGET', options: () => spriteOptions() }],
+    output: 'Number',
     colour: COLORS.sensing,
   },
   {
@@ -453,7 +506,7 @@ Blockly.common.defineBlocks({
           {
             type: 'field_dropdown',
             name: 'COSTUME',
-            options: () => costumeChoices(assetSource()),
+            options: () => costumeOptions(),
           },
         ],
         previousStatement: null,
@@ -472,7 +525,7 @@ Blockly.common.defineBlocks({
           {
             type: 'field_dropdown',
             name: 'BACKDROP',
-            options: () => backdropChoices(assetSource()),
+            options: () => backdropOptions(),
           },
         ],
         previousStatement: null,
@@ -550,6 +603,7 @@ export const toolbox = {
         { kind: 'block', type: 'looks_switchcostumeto' },
         { kind: 'block', type: 'looks_nextcostume' },
         { kind: 'block', type: 'looks_switchbackdrop' },
+        { kind: 'block', type: 'looks_switchbackdroptoandwait' },
         { kind: 'block', type: 'looks_setsizeto', inputs: { SIZE: number(100) } },
         { kind: 'block', type: 'looks_changesizeby', inputs: { CHANGE: number(10) } },
         { kind: 'block', type: 'looks_show' },
@@ -564,6 +618,8 @@ export const toolbox = {
         { kind: 'block', type: 'sound_play' },
         { kind: 'block', type: 'sound_loop' },
         { kind: 'block', type: 'sound_stopallsounds' },
+        { kind: 'block', type: 'sound_setvolume', inputs: { VOLUME: number(100) } },
+        { kind: 'block', type: 'sound_changevolume', inputs: { CHANGE: number(-10) } },
       ],
     },
     {
@@ -572,6 +628,7 @@ export const toolbox = {
       colour: COLORS.control,
       contents: [
         { kind: 'block', type: 'control_wait', inputs: { SECS: number(1) } },
+        { kind: 'block', type: 'controls_repeat', fields: { TIMES: 4 } },
         { kind: 'block', type: 'controls_repeat_ext', inputs: { TIMES: number(4) } },
         { kind: 'block', type: 'control_if' },
         { kind: 'block', type: 'control_if_else' },
@@ -590,6 +647,8 @@ export const toolbox = {
         { kind: 'block', type: 'sensing_keypressed' },
         { kind: 'block', type: 'sensing_mousedown' },
         { kind: 'block', type: 'sensing_touchingedge' },
+        { kind: 'block', type: 'sensing_touchingsprite' },
+        { kind: 'block', type: 'sensing_distance' },
         { kind: 'block', type: 'sensing_mousex' },
         { kind: 'block', type: 'sensing_mousey' },
         { kind: 'block', type: 'sensing_timer' },
@@ -608,9 +667,12 @@ export const toolbox = {
         { kind: 'block', type: 'logic_operation' },
         { kind: 'block', type: 'logic_negate' },
         { kind: 'block', type: 'math_random_int', inputs: { FROM: number(1), TO: number(10) } },
+        { kind: 'block', type: 'math_random_float' },
         { kind: 'block', type: 'math_round', inputs: { NUM: number(1.4) } },
+        { kind: 'block', type: 'math_single', inputs: { NUM: number(9) } },
         { kind: 'block', type: 'math_modulo', inputs: { DIVIDEND: number(10), DIVISOR: number(3) } },
         { kind: 'block', type: 'text_join' },
+        { kind: 'block', type: 'text_length', inputs: { VALUE: word('hello') } },
       ],
     },
     {

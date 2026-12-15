@@ -1,41 +1,32 @@
-// Pickers for the built-in sprite, backdrop and sound libraries.
+// Pickers for the built-in sprite, costume, backdrop and sound libraries.
 
 import { BACKDROPS, BACKDROP_GROUPS, SPRITES, SPRITE_GROUPS } from './sprites.js'
 import { SOUNDS, SOUND_GROUPS, isSynthSound, startSynth } from './sounds.js'
-import { TRACKS, uploadsOf } from './assets.js'
+import { TRACKS, spriteArtStyle, uploadsOf } from './assets.js'
 
-const elfSheet = '/frames/green/idle_0.png'
+const spriteTileStyle = (id, assets) => spriteArtStyle(id, assets)
 
-function spriteTileStyle(id) {
-  const sprite = SPRITES[id]
-  if (sprite && sprite.svg) return { backgroundImage: `url("${sprite.svg}")` }
-  return {
-    backgroundImage: `url("${elfSheet}")`,
-    backgroundSize: '2400% auto',
-    backgroundPosition: 'left top',
-  }
-}
-
-function playPreview(id) {
+function playPreview(id, assets) {
   if (isSynthSound(id)) {
     startSynth(id)
     return
   }
   const track = TRACKS[id]
-  if (track) {
-    const audio = new Audio(track.src)
-    audio.volume = 0.7
-    audio.play().catch(() => {})
-  }
+  const asset = assets.find((item) => item.kind === 'sound' && item.id === id)
+  const src = track ? track.src : asset ? asset.dataUrl : null
+  if (!src) return
+  const audio = new Audio(src)
+  audio.volume = 0.7
+  audio.play().catch(() => {})
 }
 
-export default function LibraryPanel({ mode, assets = [], stage, onStage }) {
-  if (mode === 'sprites') {
+export default function AssetPicker({ mode, assets = [], activeIds = [], onPick, lead }) {
+  const isActive = (id) => activeIds.includes(id)
+
+  if (mode === 'sprites' || mode === 'costumes') {
     return (
       <div className="library">
-        <p className="library__lead">
-          Pick the look of your sprite. Every one can move, talk, change size and react to clicks.
-        </p>
+        {lead && <p className="library__lead">{lead}</p>}
         {SPRITE_GROUPS.map((group) => (
           <section key={group} className="library__group">
             <h4>{group}</h4>
@@ -46,11 +37,11 @@ export default function LibraryPanel({ mode, assets = [], stage, onStage }) {
                   <button
                     type="button"
                     key={id}
-                    className={stage.costume === id ? 'sprite-tile sprite-tile--on' : 'sprite-tile'}
-                    onClick={() => onStage({ costume: id })}
+                    className={isActive(id) ? 'sprite-tile sprite-tile--on' : 'sprite-tile'}
+                    onClick={() => onPick(id)}
                     title={sprite.label}
                   >
-                    <span className="sprite-tile__art" style={spriteTileStyle(id)} />
+                    <span className="sprite-tile__art" style={spriteTileStyle(id, assets)} />
                     <span className="sprite-tile__label">{sprite.label}</span>
                   </button>
                 ))}
@@ -66,8 +57,8 @@ export default function LibraryPanel({ mode, assets = [], stage, onStage }) {
                 <button
                   type="button"
                   key={asset.id}
-                  className={stage.costume === asset.id ? 'sprite-tile sprite-tile--on' : 'sprite-tile'}
-                  onClick={() => onStage({ costume: asset.id })}
+                  className={isActive(asset.id) ? 'sprite-tile sprite-tile--on' : 'sprite-tile'}
+                  onClick={() => onPick(asset.id)}
                   title={asset.name}
                 >
                   <span
@@ -87,9 +78,7 @@ export default function LibraryPanel({ mode, assets = [], stage, onStage }) {
   if (mode === 'backdrops') {
     return (
       <div className="library">
-        <p className="library__lead">
-          Backdrops fill the stage behind your sprite. Switch them with blocks while the program runs.
-        </p>
+        {lead && <p className="library__lead">{lead}</p>}
         {BACKDROP_GROUPS.map((group) => (
           <section key={group} className="library__group">
             <h4>{group}</h4>
@@ -100,8 +89,8 @@ export default function LibraryPanel({ mode, assets = [], stage, onStage }) {
                   <button
                     type="button"
                     key={id}
-                    className={stage.backdrop === id ? 'backdrop-tile backdrop-tile--on' : 'backdrop-tile'}
-                    onClick={() => onStage({ backdrop: id })}
+                    className={isActive(id) ? 'backdrop-tile backdrop-tile--on' : 'backdrop-tile'}
+                    onClick={() => onPick(id)}
                     title={backdrop.label}
                   >
                     <span className="backdrop-tile__art" style={{ backgroundImage: `url("${backdrop.svg}")` }} />
@@ -120,8 +109,8 @@ export default function LibraryPanel({ mode, assets = [], stage, onStage }) {
                 <button
                   type="button"
                   key={asset.id}
-                  className={stage.backdrop === asset.id ? 'backdrop-tile backdrop-tile--on' : 'backdrop-tile'}
-                  onClick={() => onStage({ backdrop: asset.id })}
+                  className={isActive(asset.id) ? 'backdrop-tile backdrop-tile--on' : 'backdrop-tile'}
+                  onClick={() => onPick(asset.id)}
                   title={asset.name}
                 >
                   <span className="backdrop-tile__art" style={{ backgroundImage: `url("${asset.dataUrl}")` }} />
@@ -137,17 +126,21 @@ export default function LibraryPanel({ mode, assets = [], stage, onStage }) {
 
   return (
     <div className="library">
-      <p className="library__lead">
-        Tap any sound to hear it. Effects and animals are generated in the browser; the tracks are the
-        Code Boogie music.
-      </p>
+      {lead && <p className="library__lead">{lead}</p>}
 
       <section className="library__group">
         <h4>Music tracks</h4>
         <ul className="sound-list">
           {Object.entries(TRACKS).map(([id, track]) => (
             <li key={id}>
-              <button type="button" className="sound-row" onClick={() => playPreview(id)}>
+              <button
+                type="button"
+                className={isActive(id) ? 'sound-row sound-row--on' : 'sound-row'}
+                onClick={() => {
+                  playPreview(id, assets)
+                  onPick(id)
+                }}
+              >
                 <span className="sound-row__play" aria-hidden="true" />
                 <span className="sound-row__name">{track.label}</span>
                 <span className="sound-row__meta">{track.bpm} bpm</span>
@@ -165,7 +158,14 @@ export default function LibraryPanel({ mode, assets = [], stage, onStage }) {
               .filter(([, sound]) => sound.group === group)
               .map(([id, sound]) => (
                 <li key={id}>
-                  <button type="button" className="sound-row" onClick={() => playPreview(id)}>
+                  <button
+                    type="button"
+                    className={isActive(id) ? 'sound-row sound-row--on' : 'sound-row'}
+                    onClick={() => {
+                      playPreview(id, assets)
+                      onPick(id)
+                    }}
+                  >
                     <span className="sound-row__play" aria-hidden="true" />
                     <span className="sound-row__name">{sound.label}</span>
                     <span className="sound-row__meta">{sound.dur.toFixed(1)}s</span>
@@ -184,10 +184,10 @@ export default function LibraryPanel({ mode, assets = [], stage, onStage }) {
               <li key={asset.id}>
                 <button
                   type="button"
-                  className="sound-row"
+                  className={isActive(asset.id) ? 'sound-row sound-row--on' : 'sound-row'}
                   onClick={() => {
-                    const audio = new Audio(asset.dataUrl)
-                    audio.play().catch(() => {})
+                    playPreview(asset.id, assets)
+                    onPick(asset.id)
                   }}
                 >
                   <span className="sound-row__play" aria-hidden="true" />

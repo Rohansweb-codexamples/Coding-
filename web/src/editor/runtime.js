@@ -4,6 +4,10 @@
 // time. Each green-flag press bumps `epoch`; the facade handed to a program
 // throws StopSignal as soon as its epoch goes stale, which is how "stop all"
 // unwinds any script still running.
+//
+// A project can hold several sprites. Each one keeps its own position, look and
+// animation, and the facade a script receives is bound to the sprite that owns
+// it, so two sprites can run at the same time without stepping on each other.
 
 import { MOVES, DANCE_MOVES, FRAME_SOURCES, CANVAS_W, CANVAS_H, FLOOR_Y, frameFor } from './elfFrames.js'
 import { TRACKS, ELF_COSTUME, costumeChoices } from './assets.js'
@@ -53,6 +57,16 @@ export function loadFrames() {
   return framesPromise
 }
 
+const idleAnim = (bpm = 120) => ({
+  move: 'idle',
+  bpm,
+  startedAt: performance.now(),
+  paused: false,
+  loop: true,
+})
+
+// Every entry is a method a block can call. The facade passes the owning sprite
+// as the first argument, so these methods never touch "the current sprite".
 const API = [
   'wait',
   'tick',
@@ -75,6 +89,7 @@ const API = [
   'changeSize',
   'switchCostume',
   'switchBackdrop',
+  'switchBackdropAndWait',
   'nextCostume',
   'pose',
   'dance',
@@ -84,8 +99,12 @@ const API = [
   'playSound',
   'loopSound',
   'stopSounds',
+  'setVolume',
+  'changeVolume',
   'keyPressed',
   'touchingEdge',
+  'touchingSprite',
+  'distanceTo',
   'mouseDown',
   'mouseX',
   'mouseY',
@@ -100,36 +119,34 @@ const API = [
 ]
 
 export class Runtime {
-  constructor({ assets = [], onError } = {}) {
-    this.assets = assets
+  constructor({ onError } = {}) {
     this.onError = onError
     this.listeners = new Set()
 
     this.epoch = 0
     this.running = false
-    this.handlers = { key: {}, click: [] }
+    this.handlers = { key: {}, click: {} }
 
-    this.sprite = { x: 0, y: 0, dir: 90, size: 100, visible: true, costume: DEFAULT_SPRITE }
-    this.baseCostume = DEFAULT_SPRITE
+    this.assets = []
+    this.sprites = new Map()
     this.backdrop = DEFAULT_BACKDROP
-    this.bubble = null
     this.vars = {}
     this.pointer = { x: 0, y: 0 }
     this.keys = new Set()
     this.mouseIsDown = false
     this.startedAt = performance.now()
+    this.volume = 100
     this.micAnalyser = null
     this.micStream = null
     this.micData = null
     this.synthLoop = null
 
-    this.anim = { move: 'idle', bpm: 120, startedAt: performance.now(), paused: false, loop: true }
     this.music = null
     this.audioCache = new Map()
     this.customImages = new Map()
 
-    this.canvas = null
-    this.ctx = null
+    this.canvases = new Map()
+    this.contexts = new Map()
     this.raf = 0
     this.ready = false
 
@@ -139,9 +156,13 @@ export class Runtime {
       if (target && target.isContentEditable) return
       this.keys.add(event.key)
       const handler = this.handlers.key[event.key]
-      if (handler) this.exec(handler)
+      if (handler) handler()
     }
     this.onKeyUp = (event) => this.keys.delete(event.key)
+    this.onBlur = () => {
+      this.keys.clear()
+      this.mouseIsDown = false
+    }
     this.onPointerDown = () => {
       this.mouseIsDown = true
     }
@@ -151,6 +172,7 @@ export class Runtime {
 
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
+    window.addEventListener('blur', this.onBlur)
     window.addEventListener('pointerdown', this.onPointerDown)
     window.addEventListener('pointerup', this.onPointerUp)
 
@@ -164,6 +186,7 @@ export class Runtime {
     this.epoch += 1
     window.removeEventListener('keydown', this.onKeyDown)
     window.removeEventListener('keyup', this.onKeyUp)
+    window.removeEventListener('blur', this.onBlur)
     window.removeEventListener('pointerdown', this.onPointerDown)
     window.removeEventListener('pointerup', this.onPointerUp)
     cancelAnimationFrame(this.raf)
@@ -172,27 +195,83 @@ export class Runtime {
     this.listeners.clear()
   }
 
+  // ------------------------------------------------------------- project
+
   setAssets(assets) {
-    this.assets = assets
+    this.assets = Array.isArray(assets) ? assets : []
+    this.customImages.clear()
+    this.emit()
   }
 
-  // The look the project opens with: a sprite from the library and a backdrop.
-  setStage({ costume, backdrop } = {}) {
-    if (costume) this.baseCostume = costume
+  makeSpriteState(sprite) {
+    const costumes = Array.isArray(sprite.costumes) && sprite.costumes.length ? sprite.costumes : [sprite.costume || DEFAULT_SPRITE]
+    const costume = costumes.includes(sprite.costume) ? sprite.costume : costumes[0]
+    return {
+      id: sprite.id,
+      name: sprite.name,
+      x: Number(sprite.x) || 0,
+      y: Number(sprite.y) || 0,
+      dir: Number(sprite.dir) || 90,
+      size: Number(sprite.size) || 100,
+      visible: sprite.visible !== false,
+      costume,
+      baseCostume: costume,
+      costumes,
+      anim: idleAnim(),
+      bubble: null,
+    }
+  }
+
+  // Called whenever the editor's sprite list changes. Live positions survive,
+  // and a costume picked in the editor becomes the sprite's resting look.
+  syncSprites(list, backdrop) {
+    const next = new Map()
+    for (const sprite of list || []) {
+      const existing = this.sprites.get(sprite.id)
+      if (existing) {
+        existing.name = sprite.name
+        const costumes = Array.isArray(sprite.costumes) && sprite.costumes.length ? sprite.costumes : existing.costumes
+        existing.costumes = costumes
+        if (sprite.costume && sprite.costume !== existing.baseCostume) {
+          existing.baseCostume = sprite.costume
+          if (!this.running) {
+            existing.costume = sprite.costume
+            existing.anim = idleAnim()
+          }
+        }
+        if (!costumes.includes(existing.costume)) existing.costume = costumes[0]
+        next.set(sprite.id, existing)
+      } else {
+        next.set(sprite.id, this.makeSpriteState(sprite))
+      }
+    }
+    this.sprites = next
     if (backdrop) this.backdrop = backdrop
-    this.resetSprite()
+    this.emit()
   }
 
-  stageState() {
-    return { costume: this.baseCostume, backdrop: this.backdrop }
+  spriteByName(name) {
+    for (const sprite of this.sprites.values()) {
+      if (sprite.name === name) return sprite
+    }
+    return null
   }
 
   // ---------------------------------------------------------------- state
 
   snapshot() {
     return {
-      sprite: { ...this.sprite },
-      say: this.bubble,
+      sprites: [...this.sprites.values()].map((sprite) => ({
+        id: sprite.id,
+        name: sprite.name,
+        x: sprite.x,
+        y: sprite.y,
+        dir: sprite.dir,
+        size: sprite.size,
+        visible: sprite.visible,
+        costume: sprite.costume,
+        bubble: sprite.bubble,
+      })),
       ready: this.ready,
       running: this.running,
       music: this.music ? this.music.dataset.name || '' : this.synthLoop ? SOUNDS[this.synthLoop.id].label : '',
@@ -200,6 +279,7 @@ export class Runtime {
       backdropSrc: this.backdropUrl(),
       vars: { ...this.vars },
       mic: Boolean(this.micAnalyser),
+      volume: this.volume,
     }
   }
 
@@ -223,14 +303,14 @@ export class Runtime {
     this.guard(epoch)
   }
 
-  facade(epoch) {
+  facade(epoch, sprite) {
     const rt = {}
     for (const name of API) {
       // Bind to the prototype method so an instance field can never shadow it.
       const method = Runtime.prototype[name]
       rt[name] = (...args) => {
         this.guard(epoch)
-        return method.apply(this, args)
+        return method.apply(this, [sprite, ...args])
       }
     }
     return rt
@@ -238,22 +318,25 @@ export class Runtime {
 
   // ------------------------------------------------------------- animation
 
-  attachCanvas(canvas) {
-    this.canvas = canvas
-    this.ctx = canvas.getContext('2d')
-    cancelAnimationFrame(this.raf)
-    const loop = () => {
-      this.draw()
+  attachCanvas(spriteId, canvas) {
+    this.canvases.set(spriteId, canvas)
+    this.contexts.set(spriteId, canvas.getContext('2d'))
+    if (!this.raf) {
+      const loop = () => {
+        this.draw()
+        this.raf = requestAnimationFrame(loop)
+      }
       this.raf = requestAnimationFrame(loop)
     }
-    this.raf = requestAnimationFrame(loop)
   }
 
-  detachCanvas() {
-    cancelAnimationFrame(this.raf)
-    this.raf = 0
-    this.canvas = null
-    this.ctx = null
+  detachCanvas(spriteId) {
+    this.canvases.delete(spriteId)
+    this.contexts.delete(spriteId)
+    if (!this.canvases.size) {
+      cancelAnimationFrame(this.raf)
+      this.raf = 0
+    }
   }
 
   currentBpm() {
@@ -262,8 +345,8 @@ export class Runtime {
     return 120
   }
 
-  startAnim(move, { bpm, paused = false, loop = false } = {}) {
-    this.anim = {
+  startAnim(sprite, move, { bpm, paused = false, loop = false } = {}) {
+    sprite.anim = {
       move: MOVES[move] ? move : 'idle',
       bpm: bpm || this.currentBpm(),
       startedAt: performance.now(),
@@ -272,8 +355,8 @@ export class Runtime {
     }
   }
 
-  frameIndex() {
-    const anim = this.anim
+  frameIndex(sprite) {
+    const anim = sprite.anim
     const total = (MOVES[anim.move] || MOVES.idle).frames
     if (anim.paused) return 0
     const frameDuration = (1000 / 24) * (120 / anim.bpm)
@@ -283,25 +366,28 @@ export class Runtime {
   }
 
   draw() {
-    const ctx = this.ctx
-    if (!ctx) return
-    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
+    for (const [id, canvas] of this.canvases) {
+      const sprite = this.sprites.get(id)
+      const ctx = this.contexts.get(id)
+      if (!sprite || !ctx) continue
+      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
 
-    const custom = this.customImageFor(this.sprite.costume)
-    if (custom) {
-      if (!custom.width || !custom.height) return
-      const maxHeight = 300
-      const scale = Math.min(maxHeight / custom.height, 380 / custom.width)
-      const width = custom.width * scale
-      const height = custom.height * scale
-      ctx.drawImage(custom, CANVAS_W / 2 - width / 2, FLOOR_Y - height, width, height)
-      return
+      const custom = this.customImageFor(sprite.costume)
+      if (custom) {
+        if (!custom.width || !custom.height) continue
+        const maxHeight = 300
+        const scale = Math.min(maxHeight / custom.height, 380 / custom.width)
+        const width = custom.width * scale
+        const height = custom.height * scale
+        ctx.drawImage(custom, CANVAS_W / 2 - width / 2, FLOOR_Y - height, width, height)
+        continue
+      }
+
+      const frame = frameFor(sprite.anim.move, this.frameIndex(sprite))
+      const image = frameImages[frame.sprite]
+      if (!image) continue
+      ctx.drawImage(image, frame.sx, frame.sy, frame.w, frame.h, frame.dx, frame.dy, frame.w, frame.h)
     }
-
-    const frame = frameFor(this.anim.move, this.frameIndex())
-    const image = frameImages[frame.sprite]
-    if (!image) return
-    ctx.drawImage(image, frame.sx, frame.sy, frame.w, frame.h, frame.dx, frame.dy, frame.w, frame.h)
   }
 
   customImageFor(costumeId) {
@@ -326,29 +412,34 @@ export class Runtime {
 
   // ------------------------------------------------------------- execution
 
-  makePrograms(programs) {
+  makePrograms(entries) {
     const epoch = ++this.epoch
-    const rt = this.facade(epoch)
-    this.handlers = { key: {}, click: [] }
+    this.handlers = { key: {}, click: {} }
     const wrapped = []
-    for (const program of programs) {
-      const run = () => this.exec(program.body, rt)
-      wrapped.push({ type: program.type, key: program.key, run })
-      if (program.type === 'event_whenkeypressed') {
-        const key = KEY_ALIASES[program.key] || program.key
-        this.handlers.key[key] = run
-      } else if (program.type === 'event_whenthisspriteclicked') {
-        this.handlers.click.push(run)
+    for (const entry of entries || []) {
+      const sprite = this.sprites.get(entry.spriteId)
+      if (!sprite) continue
+      const rt = this.facade(epoch, sprite)
+      for (const program of entry.programs || []) {
+        const run = () => this.exec(program.body, rt)
+        wrapped.push({ spriteId: sprite.id, type: program.type, key: program.key, run })
+        if (program.type === 'event_whenkeypressed') {
+          const key = KEY_ALIASES[program.key] || program.key
+          this.handlers.key[key] = run
+        } else if (program.type === 'event_whenthisspriteclicked') {
+          if (!this.handlers.click[sprite.id]) this.handlers.click[sprite.id] = []
+          this.handlers.click[sprite.id].push(run)
+        }
       }
     }
     return wrapped
   }
 
-  async run(programs) {
+  async run(entries) {
     this.stopSounds()
-    this.resetSprite()
+    this.resetSprites()
     this.startedAt = performance.now()
-    const wrapped = this.makePrograms(programs)
+    const wrapped = this.makePrograms(entries)
     this.running = true
     this.emit()
     const starters = wrapped.filter((program) => program.type === 'event_whenflagclicked')
@@ -373,19 +464,27 @@ export class Runtime {
     this.epoch += 1
     this.running = false
     this.stopSounds()
-    this.resetSprite()
+    this.resetSprites()
     this.emit()
   }
 
-  resetSprite() {
-    this.sprite = { x: 0, y: 0, dir: 90, size: 100, visible: true, costume: this.baseCostume }
-    this.bubble = null
-    this.startAnim('idle', { loop: true })
+  resetSprites() {
+    for (const sprite of this.sprites.values()) {
+      sprite.x = 0
+      sprite.y = 0
+      sprite.dir = 90
+      sprite.size = 100
+      sprite.visible = true
+      sprite.costume = sprite.baseCostume
+      sprite.bubble = null
+      sprite.anim = idleAnim()
+    }
     this.emit()
   }
 
-  onSpriteClick() {
-    for (const handler of this.handlers.click) handler()
+  onSpriteClick(spriteId) {
+    const handlers = this.handlers.click[spriteId] || []
+    for (const handler of handlers) handler()
   }
 
   setPointer(x, y) {
@@ -394,13 +493,13 @@ export class Runtime {
 
   // ------------------------------------------------------------- primitives
 
-  wait(seconds) {
+  sleep(seconds) {
     const ms = Math.max(0, Number(seconds) || 0) * 1000
     if (ms < 1) return Promise.resolve()
     return new Promise((resolve) => setTimeout(resolve, ms))
   }
 
-  tick() {
+  yieldTick() {
     return new Promise((resolve) => setTimeout(resolve, 0))
   }
 
@@ -408,156 +507,169 @@ export class Runtime {
     return new Promise((resolve) => requestAnimationFrame(() => resolve()))
   }
 
-  async animateTo(targetX, targetY, seconds) {
+  wait(_sprite, seconds) {
+    return this.sleep(seconds)
+  }
+
+  tick() {
+    return this.yieldTick()
+  }
+
+  async animateTo(sprite, targetX, targetY, seconds) {
     const epoch = this.epoch
-    const startX = this.sprite.x
-    const startY = this.sprite.y
+    const startX = sprite.x
+    const startY = sprite.y
     const duration = Math.max(0.08, seconds) * 1000
     const startedAt = performance.now()
     for (;;) {
       this.checkAlive(epoch)
       const progress = Math.min(1, (performance.now() - startedAt) / duration)
-      this.sprite.x = startX + (targetX - startX) * progress
-      this.sprite.y = startY + (targetY - startY) * progress
+      sprite.x = startX + (targetX - startX) * progress
+      sprite.y = startY + (targetY - startY) * progress
       this.emit()
       if (progress >= 1) break
       await this.nextFrame()
     }
-    this.sprite.x = clamp(this.sprite.x, -240, 240)
-    this.sprite.y = clamp(this.sprite.y, -180, 180)
+    sprite.x = clamp(sprite.x, -240, 240)
+    sprite.y = clamp(sprite.y, -180, 180)
     this.emit()
   }
 
-  async move(steps) {
-    const radians = (this.sprite.dir * Math.PI) / 180
+  async move(sprite, steps) {
+    const radians = (sprite.dir * Math.PI) / 180
     const distance = Number(steps) || 0
-    const targetX = this.sprite.x + Math.cos(radians) * distance
-    const targetY = this.sprite.y + Math.sin(radians) * distance
-    await this.animateTo(targetX, targetY, Math.min(0.5, Math.max(0.15, Math.abs(distance) / 150)))
+    const targetX = sprite.x + Math.cos(radians) * distance
+    const targetY = sprite.y + Math.sin(radians) * distance
+    await this.animateTo(sprite, targetX, targetY, Math.min(0.5, Math.max(0.15, Math.abs(distance) / 150)))
   }
 
-  async turn(degrees) {
-    this.sprite.dir = (((this.sprite.dir + Number(degrees)) % 360) + 360) % 360
+  async turn(sprite, degrees) {
+    sprite.dir = (((sprite.dir + Number(degrees)) % 360) + 360) % 360
     this.emit()
     await this.nextFrame()
   }
 
-  async point(degrees) {
-    this.sprite.dir = (((Number(degrees) || 0) % 360) + 360) % 360
+  async point(sprite, degrees) {
+    sprite.dir = (((Number(degrees) || 0) % 360) + 360) % 360
     this.emit()
     await this.nextFrame()
   }
 
-  async goto(x, y) {
-    this.sprite.x = clamp(Number(x) || 0, -240, 240)
-    this.sprite.y = clamp(Number(y) || 0, -180, 180)
+  async goto(sprite, x, y) {
+    sprite.x = clamp(Number(x) || 0, -240, 240)
+    sprite.y = clamp(Number(y) || 0, -180, 180)
     this.emit()
     await this.nextFrame()
   }
 
-  async glide(seconds, x, y) {
-    await this.animateTo(clamp(Number(x) || 0, -240, 240), clamp(Number(y) || 0, -180, 180), Number(seconds) || 0)
+  async glide(sprite, seconds, x, y) {
+    await this.animateTo(sprite, clamp(Number(x) || 0, -240, 240), clamp(Number(y) || 0, -180, 180), Number(seconds) || 0)
   }
 
-  changeX(delta) {
-    this.sprite.x = clamp(this.sprite.x + (Number(delta) || 0), -240, 240)
+  changeX(sprite, delta) {
+    sprite.x = clamp(sprite.x + (Number(delta) || 0), -240, 240)
     this.emit()
   }
 
-  setX(value) {
-    this.sprite.x = clamp(Number(value) || 0, -240, 240)
+  setX(sprite, value) {
+    sprite.x = clamp(Number(value) || 0, -240, 240)
     this.emit()
   }
 
-  changeY(delta) {
-    this.sprite.y = clamp(this.sprite.y + (Number(delta) || 0), -180, 180)
+  changeY(sprite, delta) {
+    sprite.y = clamp(sprite.y + (Number(delta) || 0), -180, 180)
     this.emit()
   }
 
-  setY(value) {
-    this.sprite.y = clamp(Number(value) || 0, -180, 180)
+  setY(sprite, value) {
+    sprite.y = clamp(Number(value) || 0, -180, 180)
     this.emit()
   }
 
-  async bounce() {
-    if (Math.abs(this.sprite.x) >= 235) this.sprite.dir = 180 - this.sprite.dir
-    if (Math.abs(this.sprite.y) >= 170) this.sprite.dir = -this.sprite.dir
-    this.sprite.dir = ((this.sprite.dir % 360) + 360) % 360
-    this.sprite.x = clamp(this.sprite.x, -240, 240)
-    this.sprite.y = clamp(this.sprite.y, -180, 180)
+  async bounce(sprite) {
+    if (Math.abs(sprite.x) >= 235) sprite.dir = 180 - sprite.dir
+    if (Math.abs(sprite.y) >= 170) sprite.dir = -sprite.dir
+    sprite.dir = ((sprite.dir % 360) + 360) % 360
+    sprite.x = clamp(sprite.x, -240, 240)
+    sprite.y = clamp(sprite.y, -180, 180)
     this.emit()
     await this.nextFrame()
   }
 
-  async say(message, seconds) {
-    this.bubble = { text: String(message ?? ''), kind: 'say' }
+  async say(sprite, message, seconds) {
+    sprite.bubble = { text: String(message ?? ''), kind: 'say' }
     this.emit()
     if (seconds !== undefined && seconds !== null && seconds !== '') {
-      await this.wait(seconds)
-      this.bubble = null
+      await this.sleep(seconds)
+      sprite.bubble = null
       this.emit()
     }
   }
 
-  async think(message, seconds) {
-    this.bubble = { text: String(message ?? ''), kind: 'think' }
+  async think(sprite, message, seconds) {
+    sprite.bubble = { text: String(message ?? ''), kind: 'think' }
     this.emit()
     if (seconds !== undefined && seconds !== null && seconds !== '') {
-      await this.wait(seconds)
-      this.bubble = null
+      await this.sleep(seconds)
+      sprite.bubble = null
       this.emit()
     }
   }
 
-  clearSay() {
-    this.bubble = null
+  clearSay(sprite) {
+    sprite.bubble = null
     this.emit()
   }
 
-  show() {
-    this.sprite.visible = true
+  show(sprite) {
+    sprite.visible = true
     this.emit()
   }
 
-  hide() {
-    this.sprite.visible = false
+  hide(sprite) {
+    sprite.visible = false
     this.emit()
   }
 
-  setSize(value) {
-    this.sprite.size = clamp(Number(value) || 100, 20, 220)
+  setSize(sprite, value) {
+    sprite.size = clamp(Number(value) || 100, 20, 220)
     this.emit()
   }
 
-  changeSize(delta) {
-    this.sprite.size = clamp(this.sprite.size + (Number(delta) || 0), 20, 220)
+  changeSize(sprite, delta) {
+    sprite.size = clamp(sprite.size + (Number(delta) || 0), 20, 220)
     this.emit()
   }
 
-  switchCostume(name) {
+  switchCostume(sprite, name) {
     if (!name || name === ELF_COSTUME) {
-      this.sprite.costume = ELF_COSTUME
-      this.startAnim('idle', { loop: true })
+      sprite.costume = ELF_COSTUME
+      this.startAnim(sprite, 'idle', { loop: true })
     } else {
-      this.sprite.costume = name
+      sprite.costume = name
     }
     this.emit()
   }
 
-  switchBackdrop(id) {
+  switchBackdrop(_sprite, id) {
     this.backdrop = id || DEFAULT_BACKDROP
     this.emit()
   }
 
-  nextCostume() {
-    const choices = costumeChoices(this.assets).map((entry) => entry[1])
-    const index = choices.indexOf(this.sprite.costume)
-    this.switchCostume(choices[(index + 1) % choices.length])
+  async switchBackdropAndWait(sprite, id) {
+    this.switchBackdrop(sprite, id)
+    await this.sleep(0.35)
   }
 
-  pose(move) {
-    this.sprite.costume = ELF_COSTUME
-    this.startAnim(move, { paused: true })
+  nextCostume(sprite) {
+    const choices = sprite.costumes.length ? sprite.costumes : costumeChoices(this.assets).map((entry) => entry[1])
+    const index = choices.indexOf(sprite.costume)
+    this.switchCostume(sprite, choices[(index + 1) % choices.length])
+  }
+
+  pose(sprite, move) {
+    sprite.costume = ELF_COSTUME
+    this.startAnim(sprite, move, { paused: true })
     this.emit()
   }
 
@@ -566,36 +678,36 @@ export class Runtime {
     if (!music || music.paused) return
     const beat = 60 / this.currentBpm()
     const toNext = beat - (music.currentTime % beat)
-    if (toNext < 0.16) await this.wait(toNext + 0.005)
+    if (toNext < 0.16) await this.sleep(toNext + 0.005)
   }
 
-  async dance(move) {
+  async dance(sprite, move) {
     const epoch = this.epoch
     const name = MOVES[move] ? move : 'idle'
     const bpm = this.currentBpm()
     await this.quantize()
     this.checkAlive(epoch)
     const duration = ((MOVES[name].frames * 1000) / 24) * (120 / bpm)
-    this.sprite.costume = ELF_COSTUME
-    this.startAnim(name, { bpm, loop: false })
+    sprite.costume = ELF_COSTUME
+    this.startAnim(sprite, name, { bpm, loop: false })
     this.emit()
-    await this.wait(duration / 1000)
+    await this.sleep(duration / 1000)
     this.checkAlive(epoch)
-    this.startAnim('idle', { bpm, loop: true })
+    this.startAnim(sprite, 'idle', { bpm, loop: true })
   }
 
-  async freestyle() {
+  async freestyle(sprite) {
     const epoch = this.epoch
     while (true) {
       this.checkAlive(epoch)
       const move = DANCE_MOVES[Math.floor(Math.random() * DANCE_MOVES.length)]
-      await this.dance(move)
-      await this.tick()
+      await this.dance(sprite, move)
+      await this.yieldTick()
     }
   }
 
-  stopDancing() {
-    this.startAnim('idle', { loop: true })
+  stopDancing(sprite) {
+    this.startAnim(sprite, 'idle', { loop: true })
     this.emit()
   }
 
@@ -603,7 +715,7 @@ export class Runtime {
     const music = this.music
     const beat = 60 / this.currentBpm()
     const toNext = music && !music.paused ? beat - (music.currentTime % beat) : beat
-    await this.wait(toNext)
+    await this.sleep(toNext)
   }
 
   // ------------------------------------------------------------------ audio
@@ -633,13 +745,14 @@ export class Runtime {
     return this.audioCache.get(name)
   }
 
-  async playSound(name) {
+  async playSound(_sprite, name) {
     if (isSynthSound(name)) {
       await playSynth(name)
       return
     }
     const audio = this.audioFor(name)
     if (!audio) return
+    audio.volume = this.volume / 100
     if (TRACKS[name]) {
       // Music tracks take over the stage; effects play on top of them.
       this.stopSounds()
@@ -649,7 +762,7 @@ export class Runtime {
       this.emit()
       audio.play().catch(() => {})
       while (this.music === audio && !audio.paused && !audio.ended) {
-        await this.wait(0.05)
+        await this.sleep(0.05)
       }
       return
     }
@@ -657,11 +770,11 @@ export class Runtime {
     audio.currentTime = 0
     audio.play().catch(() => {})
     while (!audio.paused && !audio.ended) {
-      await this.wait(0.05)
+      await this.sleep(0.05)
     }
   }
 
-  loopSound(name) {
+  loopSound(_sprite, name) {
     this.stopSounds()
     if (isSynthSound(name)) {
       const gap = Math.max(180, synthDuration(name) * 1000)
@@ -674,6 +787,7 @@ export class Runtime {
     if (!audio) return
     audio.loop = true
     audio.currentTime = 0
+    audio.volume = this.volume / 100
     this.music = audio
     this.emit()
     audio.play().catch(() => {})
@@ -692,15 +806,37 @@ export class Runtime {
     this.emit()
   }
 
+  setVolume(_sprite, value) {
+    this.volume = clamp(Math.round(Number(value) || 0), 0, 100)
+    for (const audio of this.audioCache.values()) audio.volume = this.volume / 100
+    this.emit()
+  }
+
+  changeVolume(_sprite, delta) {
+    this.setVolume(null, this.volume + (Number(delta) || 0))
+  }
+
   // ---------------------------------------------------------------- sensing
 
-  keyPressed(key) {
+  keyPressed(_sprite, key) {
     const normalised = KEY_ALIASES[key] || key
     return this.keys.has(normalised)
   }
 
-  touchingEdge() {
-    return Math.abs(this.sprite.x) >= 232 || Math.abs(this.sprite.y) >= 172
+  touchingEdge(sprite) {
+    return Math.abs(sprite.x) >= 232 || Math.abs(sprite.y) >= 172
+  }
+
+  touchingSprite(sprite, name) {
+    const other = this.spriteByName(name)
+    if (!other || other === sprite) return false
+    return Math.abs(other.x - sprite.x) < 70 && Math.abs(other.y - sprite.y) < 90
+  }
+
+  distanceTo(sprite, name) {
+    const other = this.spriteByName(name)
+    if (!other) return 10000
+    return Math.round(Math.hypot(other.x - sprite.x, other.y - sprite.y))
   }
 
   mouseX() {
@@ -723,7 +859,7 @@ export class Runtime {
     this.startedAt = performance.now()
   }
 
-  current(unit) {
+  current(_sprite, unit) {
     const now = new Date()
     switch (unit) {
       case 'YEAR':
@@ -733,7 +869,7 @@ export class Runtime {
       case 'DATE':
         return now.getDate()
       case 'DAY':
-        return now.getDay() + 1
+        return now.getDay()
       case 'HOUR':
         return now.getHours()
       case 'MINUTE':
@@ -761,7 +897,7 @@ export class Runtime {
       this.emit()
       return true
     } catch (error) {
-      console.warn('[blockwave] microphone not available', error)
+      console.warn('[elfcode] microphone not available', error)
       return false
     }
   }
@@ -790,18 +926,18 @@ export class Runtime {
 
   // -------------------------------------------------------------- variables
 
-  setVar(name, value) {
+  setVar(_sprite, name, value) {
     this.vars[name] = value
     this.emit()
   }
 
-  changeVar(name, delta) {
+  changeVar(_sprite, name, delta) {
     const current = Number(this.vars[name]) || 0
     this.vars[name] = current + (Number(delta) || 0)
     this.emit()
   }
 
-  getVar(name) {
+  getVar(_sprite, name) {
     return this.vars[name] ?? 0
   }
 

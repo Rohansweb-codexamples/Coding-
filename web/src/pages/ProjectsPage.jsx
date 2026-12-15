@@ -27,8 +27,10 @@ export default function ProjectsPage() {
 
   const demo = useMemo(() => new Runtime({}), [])
   useEffect(() => {
+    demo.syncSprites([{ id: 'demo', name: 'Elf', costume: 'elf', costumes: ['elf'] }], 'plain')
     demo.running = true
-    demo.freestyle().catch(() => {})
+    const sprite = demo.sprites.get('demo')
+    if (sprite) demo.freestyle(sprite).catch(() => {})
     return () => demo.dispose()
   }, [demo])
 
@@ -109,8 +111,8 @@ export default function ProjectsPage() {
               <span className="grad">Press run.</span>
             </h1>
             <p>
-              Snap blocks together and the Code Boogie elf performs your routine — in time with real
-              music from Google&apos;s Santa Tracker.
+              Snap blocks together to move sprites, change costumes, play sounds and switch backdrops. The
+              Code Boogie elf dances in time with real music from Google&apos;s Santa Tracker.
             </p>
             <div className="hero__actions">
               <button className="btn btn--primary btn--lg" onClick={() => start(true)} disabled={busy}>
@@ -129,6 +131,9 @@ export default function ProjectsPage() {
               </li>
               <li>
                 <strong>40+</strong> blocks
+              </li>
+              <li>
+                <strong>Sprites</strong> costumes, sounds, backdrops
               </li>
             </ul>
           </div>
@@ -163,7 +168,7 @@ export default function ProjectsPage() {
                     <span className="chip">{project.blockCount} blocks</span>
                     <button
                       type="button"
-                      className="icon-btn"
+                      className="icon-btn icon-btn--text"
                       aria-label={`Delete ${project.name}`}
                       onClick={(event) => {
                         event.preventDefault()
@@ -171,7 +176,7 @@ export default function ProjectsPage() {
                         remove(project)
                       }}
                     >
-                      ✕
+                      Delete
                     </button>
                   </div>
                   <h3>{project.name}</h3>
