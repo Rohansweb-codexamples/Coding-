@@ -6,6 +6,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<ProjectsPage />} />
+      <Route path="/projects" element={<ProjectsPage />} />
       <Route path="/project/:id" element={<EditorPage />} />
       <Route
         path="*"
