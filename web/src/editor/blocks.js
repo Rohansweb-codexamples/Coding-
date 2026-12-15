@@ -658,6 +658,24 @@ export const toolbox = {
     },
     {
       kind: 'category',
+      name: '⌕ Sensing',
+      colour: COLORS.sensing,
+      contents: [
+        { kind: 'block', type: 'sensing_keypressed' },
+        { kind: 'block', type: 'sensing_mousedown' },
+        { kind: 'block', type: 'sensing_touchingedge' },
+        { kind: 'block', type: 'sensing_touchingsprite' },
+        { kind: 'block', type: 'sensing_distance' },
+        { kind: 'block', type: 'sensing_mousex' },
+        { kind: 'block', type: 'sensing_mousey' },
+        { kind: 'block', type: 'sensing_timer' },
+        { kind: 'block', type: 'sensing_resettimer' },
+        { kind: 'block', type: 'sensing_current' },
+        { kind: 'block', type: 'sensing_loudness' },
+      ],
+    },
+    {
+      kind: 'category',
       name: '∑ Operators',
       colour: COLORS.operators,
       contents: [
