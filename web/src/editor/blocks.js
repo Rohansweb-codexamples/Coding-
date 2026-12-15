@@ -679,11 +679,7 @@ export const toolbox = {
       kind: 'category',
       name: 'Variables',
       colour: COLORS.variables,
-      contents: [
-        { kind: 'block', type: 'variables_set', fields: { VAR: 'score' }, inputs: { VALUE: number(0) } },
-        { kind: 'block', type: 'math_change', fields: { VAR: 'score' }, inputs: { DELTA: number(1) } },
-        { kind: 'block', type: 'variables_get', fields: { VAR: 'score' } },
-      ],
+      custom: 'VARIABLE',
     },
     {
       kind: 'category',
