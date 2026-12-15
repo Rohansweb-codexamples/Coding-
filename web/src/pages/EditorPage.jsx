@@ -35,6 +35,8 @@ export default function EditorPage() {
   const selectedIdRef = useRef(null)
   const editorSpriteIdRef = useRef(null)
   const saveRevisionRef = useRef(0)
+  const editRevisionRef = useRef(0)
+  const dirtyRef = useRef(false)
 
   const editorRef = useRef(null)
   const stagePanelRef = useRef(null)
@@ -130,10 +132,12 @@ export default function EditorPage() {
     projectRef.current = snapshot
     setProject(snapshot)
     const revision = ++saveRevisionRef.current
+    const editRevision = editRevisionRef.current
     setStatus('saving')
     // updateProject writes to localStorage synchronously before its first await.
     const task = updateProject(current.id, payload)
     return task.then((result) => {
+      if (editRevision === editRevisionRef.current) dirtyRef.current = false
       if (revision === saveRevisionRef.current) {
         setStatus(result?.localOnly ? 'local' : 'saved')
       }
@@ -154,15 +158,21 @@ export default function EditorPage() {
       clearTimeout(saveTimer.current)
       persistRef.current()
     }
+    const periodic = window.setInterval(() => {
+      if (dirtyRef.current) persistRef.current()
+    }, 30000)
     window.addEventListener('pagehide', flush)
     return () => {
       window.removeEventListener('pagehide', flush)
+      window.clearInterval(periodic)
       clearTimeout(saveTimer.current)
-      persistRef.current()
+      if (dirtyRef.current) persistRef.current()
     }
   }, [])
 
   const scheduleSave = useCallback(() => {
+    editRevisionRef.current += 1
+    dirtyRef.current = true
     clearTimeout(saveTimer.current)
     setStatus('unsaved')
     saveTimer.current = setTimeout(() => persistRef.current(), 450)
