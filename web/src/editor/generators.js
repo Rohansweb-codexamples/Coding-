@@ -133,7 +133,7 @@ g.forBlock.control_repeat_until = (block, generator) => {
 }
 
 // Loops get an explicit yield so a long or empty loop keeps the page alive.
-g.forBlock.controls_forever = (block, generator) => {
+g.forBlock.control_forever = (block, generator) => {
   const body = generator.statementToCode(block, 'DO') || ''
   return `while (true) {\n  await rt.tick();\n${body}}\n`
 }
