@@ -1886,17 +1886,6 @@ a {
 }
 
 
-/* Blockly flyout spacing and taller conditional blocks */
-.blocklyFlyout .blocklyBlockCanvas > .blocklyDraggable {
-  transform-box: fill-box;
-}
-.blocklyFlyout .blocklyBlockCanvas > .blocklyDraggable:not(:last-child) {
-  margin-bottom: 12px;
-}
-.blocklyFlyout .blocklyBlockCanvas {
-  isolation: isolate;
-}
-
 /* Editor project navigation */
 .editor-projects-link { text-decoration: none; }
 
@@ -1939,4 +1928,26 @@ a {
 }
 .stage-btn--fullscreen {
   color: var(--text);
+}
+
+
+/* Full-screen game view: keep the game stage, not the editor chrome. */
+.stage-panel:fullscreen .panel__head,
+.stage-panel:fullscreen .sprite-strip {
+  display: none;
+}
+.stage-panel:fullscreen .stage {
+  border: 0;
+  border-radius: 0;
+  background: #050916;
+}
+.stage-panel:fullscreen::after {
+  content: 'Press Esc to return to the editor';
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  z-index: 5;
+  color: rgba(255,255,255,.65);
+  font-size: 11px;
+  pointer-events: none;
 }
