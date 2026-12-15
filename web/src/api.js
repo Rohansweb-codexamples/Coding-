@@ -194,3 +194,63 @@ export async function deleteProject(id) {
     return null
   }
 }
+
+
+// A share link carries a read-only snapshot in its URL, so it works on another
+// device without relying on the temporary server filesystem.
+const bytesToBase64Url = (bytes) => {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+}
+const base64UrlToBytes = (value) => {
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = base64 + '='.repeat((4 - base64.length % 4) % 4)
+  const binary = atob(padded)
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0))
+}
+
+export async function encodeShareProject(project) {
+  const snapshot = {
+    id: project.id,
+    name: project.name || 'Shared project',
+    sprites: project.sprites || [],
+    backdrops: project.backdrops || [],
+    backdrop: project.backdrop,
+    assets: project.assets || [],
+  }
+  const raw = new TextEncoder().encode(JSON.stringify(snapshot))
+  let bytes = raw
+  let compressed = false
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer())
+      compressed = true
+    } catch {
+      bytes = raw
+    }
+  }
+  return `${compressed ? 'z' : 'j'}.${bytesToBase64Url(bytes)}`
+}
+
+export async function decodeShareProject(hash) {
+  const match = String(hash || '').match(/(?:^#|&)share=([^&]+)/)
+  if (!match) return null
+  try {
+    const [, payload] = match
+    const [kind, encoded] = payload.split('.', 2)
+    let bytes = base64UrlToBytes(encoded)
+    if (kind === 'z') {
+      if (typeof DecompressionStream === 'undefined') return null
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer())
+    } else if (kind !== 'j') return null
+    const project = JSON.parse(new TextDecoder().decode(bytes))
+    return project && project.id ? project : null
+  } catch {
+    return null
+  }
+}
