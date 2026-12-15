@@ -33,6 +33,7 @@ export default function EditorPage() {
   const [selectedId, setSelectedId] = useState(null)
   const [code, setCode] = useState('')
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [availableVariables, setAvailableVariables] = useState([])
   const [visibleVariables, setVisibleVariables] = useState(() => {
     try { return JSON.parse(localStorage.getItem(`elfcode:variables:${id}`) || '[]') } catch { return [] }
   })
@@ -384,7 +385,7 @@ export default function EditorPage() {
   }
 
   const liveSprite = sprite ? snap.sprites.find((entry) => entry.id === sprite.id) : null
-  const varEntries = Object.entries(snap.vars || {})
+  const varEntries = [...new Set([...availableVariables, ...Object.keys(snap.vars || {})])].map((key) => [key, snap.vars?.[key] ?? 0])
 
   return (
     <div className="page page--editor">
@@ -453,8 +454,10 @@ export default function EditorPage() {
                       key={`${project.id}:${sprite.id}`}
                       initialState={sprite.blocks}
                       onChange={handleChange(sprite.id)}
+                      onVariablesChange={setAvailableVariables}
                       onReady={(api) => {
                         editorRef.current = api
+                        setAvailableVariables(api.getVariables())
                         editorSpriteIdRef.current = sprite.id
                         setCode(api.getCode())
                       }}
