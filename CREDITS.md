@@ -42,3 +42,19 @@ Additional Christmas artwork in the sprite and backdrop library:
 - More elves (front and side views), Rudolph, sleigh and reindeer from Google Santa Tracker.
 - Elf, polar bear, sheep, rabbit, nutcracker and penguin PNGs from the Rohans Web Xmas repository.
 - Snowy mountain forest and tree backdrops from Rohans Web Xmasgames.
+
+
+## Additional Google Santa Tracker music and rhythm loops
+
+The sound library includes additional original audio from Google's Santa Tracker for Web:
+- Elf Dance tracks: Billboard Pop, Trap, Dancehall, Funk Pop and EDM Pop
+- Village Lounge, Village Retro and Game Lounge
+- Wrap Battle loop tracks
+- Bass L1/L2 and Drums L1/L2 rhythm stems
+
+These recordings are served from the original
+[Google Santa Tracker Web repository](https://github.com/google/santa-tracker-web)
+and are licensed CC BY 4.0. Copyright Google LLC. The Try music preview can
+layer the bass and drum loops over a selected song; the tempo is adjusted to
+the selected track's BPM. Attribution and licence details:
+https://creativecommons.org/licenses/by/4.0/
