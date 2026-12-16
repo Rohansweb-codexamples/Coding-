@@ -34,6 +34,7 @@ export default function EditorPage() {
   const [code, setCode] = useState('')
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [publishedUrl, setPublishedUrl] = useState('')
+  const [publishOpen, setPublishOpen] = useState(false)
   const [publishMessage, setPublishMessage] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [availableVariables, setAvailableVariables] = useState([])
@@ -356,11 +357,12 @@ export default function EditorPage() {
   }
 
   const publishProject = async () => {
+    setPublishOpen(true)
     if (publishing) return
     setPublishing(true)
-    setPublishMessage('Preparing your share link…')
+    setPublishMessage('Saving the latest changes…')
     try {
-      // Capture the live Blockly workspace before creating the public snapshot.
+      // Capture the live Blockly workspace before saving the public project.
       clearTimeout(saveTimer.current)
       const current = projectRef.current || project
       if (!current) throw new Error('The project is not ready yet.')
@@ -382,21 +384,22 @@ export default function EditorPage() {
       }
       projectRef.current = snapshot
       setProject(snapshot)
-
-      // Publishing must work even when the optional Vercel API is unavailable.
       if (!saveProjectLocally(snapshot)) {
         throw new Error('Your browser could not save this project. Check that site storage is available, then try again.')
       }
-      const encoded = await encodeShareProject(snapshot)
-      if (!encoded || encoded.length > 1800000) {
-        throw new Error('This project is too large to fit in a share link. Remove some large uploaded assets and try again.')
-      }
+      const saved = await updateProject(id, {
+        name: snapshot.name,
+        sprites: snapshot.sprites,
+        backdrops: snapshot.backdrops,
+        backdrop: snapshot.backdrop,
+        assets: snapshot.assets,
+        blocks: active ? snapshot.sprites.find((entry) => entry.id === active.id)?.blocks : undefined,
+      })
+      if (saved?.localOnly) throw new Error('The latest version is saved on this device, but could not reach the online database. Please try again before sharing.')
+      // Stable URL: it always loads the latest saved version from the database.
       const shareUrl = new URL(`/view/${encodeURIComponent(id)}`, window.location.origin)
-      shareUrl.hash = `share=${encoded}`
       setPublishedUrl(shareUrl.href)
-      setPublishMessage('Published! Anyone with this link can play your project without being able to edit it.')
-      // Sync to the server in the background; the share link contains its own snapshot.
-      Promise.resolve(persistRef.current()).catch(() => {})
+      setPublishMessage('Published! This link stays the same. Future saved changes will appear at this link automatically.')
     } catch (cause) {
       const message = cause?.message || 'Could not publish this project.'
       setPublishMessage(message)
@@ -471,8 +474,8 @@ export default function EditorPage() {
           maxLength={80}
         />
         <div className="topbar__actions">
-          <button type="button" className="btn btn--primary publish-button" onClick={publishProject} disabled={publishing || !project}>
-            {publishing ? 'Publishing…' : publishedUrl ? 'Published' : 'Publish'}
+          <button type="button" className="btn btn--primary publish-button" onClick={() => publishedUrl ? setPublishOpen(true) : publishProject()} disabled={publishing || !project}>
+            {publishedUrl ? 'Published link' : 'Publish'}
           </button>
           <Link to="/projects" className="btn btn--ghost editor-projects-link">Projects</Link>
           <span className={`save-state save-state--${status}`}>{saveLabel}</span>
@@ -485,21 +488,34 @@ export default function EditorPage() {
         </div>
       </header>
 
-      {publishedUrl && (
-        <section className="publish-panel" aria-label="Published project link">
-          <div className="publish-panel__copy">
-            <strong>Your project is live</strong>
-            <span>{publishMessage || 'Anyone with this link can play your project. Editing stays private.'}</span>
-          </div>
-          <input aria-label="Published project link" readOnly value={publishedUrl} onFocus={(event) => event.target.select()} />
-          <button type="button" className="btn btn--primary" onClick={copyPublishedLink}>Copy link</button>
-          <a className="btn btn--ghost" href={publishedUrl} target="_blank" rel="noreferrer">Open</a>
-          <button type="button" className="btn btn--ghost" onClick={() => { setPublishedUrl(''); setPublishMessage('') }}>Close</button>
-        </section>
-      )}
-
-      {publishMessage && !publishedUrl && (
-        <div className="banner banner--error publish-feedback" role="status" aria-live="polite">{publishMessage}</div>
+      {publishOpen && (
+        <div className="publish-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPublishOpen(false) }}>
+          <section className="publish-modal" role="dialog" aria-modal="true" aria-labelledby="publish-modal-title">
+            <div className="publish-modal__head">
+              <div>
+                <span className="eyebrow">Share your project</span>
+                <h2 id="publish-modal-title">{publishedUrl ? 'Your project is published' : 'Publish project'}</h2>
+                <p>{publishedUrl ? 'This is your permanent link. It always opens the latest version saved to your account.' : 'Publish a playable, read-only version with one link.'}</p>
+              </div>
+              <button type="button" className="btn btn--ghost" onClick={() => setPublishOpen(false)} aria-label="Close publish dialog">Close</button>
+            </div>
+            {publishMessage && <p className={publishedUrl ? 'publish-modal__status' : 'publish-modal__status publish-modal__status--error'} role="status">{publishMessage}</p>}
+            {publishedUrl && (
+              <>
+                <input className="publish-modal__link" aria-label="Published project link" readOnly value={publishedUrl} onFocus={(event) => event.target.select()} />
+                <div className="publish-modal__actions">
+                  <button type="button" className="btn btn--primary" onClick={copyPublishedLink}>Copy link</button>
+                  <a className="btn btn--ghost" href={publishedUrl} target="_blank" rel="noreferrer">Open project</a>
+                </div>
+              </>
+            )}
+            {!publishedUrl && (
+              <div className="publish-modal__actions">
+                <button type="button" className="btn btn--primary" onClick={publishProject} disabled={publishing || !project}>{publishing ? 'Publishing…' : 'Publish now'}</button>
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
       <div className="editor-body">
@@ -599,8 +615,8 @@ export default function EditorPage() {
             <div className="panel__head">
               <h2>Stage</h2>
               <div className="stage-actions">
-                <button type="button" className="btn btn--primary stage-publish-button" onClick={publishProject} disabled={publishing || !project}>
-                  {publishing ? 'Publishing…' : publishedUrl ? 'Published' : 'Publish'}
+                <button type="button" className="btn btn--primary stage-publish-button" onClick={() => publishedUrl ? setPublishOpen(true) : publishProject()} disabled={publishing || !project}>
+                  {publishedUrl ? 'Published link' : 'Publish'}
                 </button>
                 <button
                   type="button"
