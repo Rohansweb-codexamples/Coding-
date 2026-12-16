@@ -7,12 +7,24 @@ import { COSTUME_CHOICES, BACKDROP_CHOICES, SPRITES, BACKDROPS } from './sprites
 import { SOUND_CHOICES, SOUNDS } from './sounds.js'
 
 export const TRACKS = {
-  'boogie-120': { label: 'Code Boogie 120', src: '/audio/boogie-120.mp3', bpm: 120 },
-  'boogie-130': { label: 'Code Boogie 130', src: '/audio/boogie-130.mp3', bpm: 130 },
-  'boogie-140': { label: 'Code Boogie 140 (rap)', src: '/audio/boogie-140-rap.mp3', bpm: 140 },
-  'funk-pop': { label: 'Elf funk pop', src: '/audio/funk-pop.mp3', bpm: 106 },
-  'edm-pop': { label: 'Elf EDM pop', src: '/audio/edm-pop.mp3', bpm: 103 },
-  'idle-loop': { label: 'Chill loop', src: '/audio/idle-loop.mp3', bpm: 100 },
+  'boogie-120': { label: 'Code Boogie 120', src: '/audio/boogie-120.mp3', bpm: 120, group: 'Music' },
+  'boogie-130': { label: 'Code Boogie 130', src: '/audio/boogie-130.mp3', bpm: 130, group: 'Music' },
+  'boogie-140': { label: 'Code Boogie 140 (rap)', src: '/audio/boogie-140-rap.mp3', bpm: 140, group: 'Music' },
+  'santa-billboard-pop': { label: 'Santa Tracker · Billboard Pop', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/13637_0e9f4174c284a2f978e47e862f1a6cfb_elf_dacne_billboardpop_r1_147_8barintro.mp3', bpm: 147, group: 'Music' },
+  'santa-trap': { label: 'Santa Tracker · Elf Dance Trap', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/13638_d469620e5507be408047f9524f493194_elf_dance_trap_r1_150_4barintro.mp3', bpm: 150, group: 'Music' },
+  'santa-dancehall': { label: 'Santa Tracker · Dancehall', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/13639_e853b7bcb11d3e8d3e3e96eb636c2c41_elf_dance_dancehall_r1_111_2barintro.mp3', bpm: 111, group: 'Music' },
+  'santa-funk-pop': { label: 'Santa Tracker · Funk Pop', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/13640_03502d92676e39998787f57587472461_elf_dance_funkpop_r2_master_106_1barintro.mp3', bpm: 106, group: 'Music' },
+  'santa-edm-pop': { label: 'Santa Tracker · EDM Pop', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/13641_34739160f8b54d3ce5e7a2b20ebbe41f_elf_dance_edmpop_r1_master_103_1barintro.mp3', bpm: 103, group: 'Music' },
+  'santa-village-lounge': { label: 'Santa Tracker · Village Lounge', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/13662_e6c0afaf321aaabf55f4f835eddd1cb3_music_village_lounge_r5.mp3', bpm: 100, group: 'Music' },
+  'santa-village-retro': { label: 'Santa Tracker · Village Retro', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/14970_2bf8534831808d84df842ef106fd30a6_village_retro_music_r1.mp3', bpm: 120, group: 'Music' },
+  'santa-game-lounge': { label: 'Santa Tracker · Game Lounge', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/13622_ef4150253f4a07622dc8cb79b83d10b4_music_game_lounge_r6.mp3', bpm: 100, group: 'Music' },
+  'santa-wrapbattle-87': { label: 'Santa Tracker · Wrap Battle 87', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/10433_83bd43b698e1b4a0e305af1f4fb7340a_wrapbattle_87_2_loop.mp3', bpm: 87, group: 'Music', loop: true },
+  'santa-wrapbattle-110': { label: 'Santa Tracker · Wrap Battle 110', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/10439_074aeed2b4feb9b73bafdf705ffb2156_wrapbattle_110_loop.mp3', bpm: 110, group: 'Music', loop: true },
+  'santa-wrapbattle-140': { label: 'Santa Tracker · Wrap Battle 140', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/10435_5bd8959fb5047c34006903de88aa44cb_wrapbattle_140_megamode_2_loop.mp3', bpm: 140, group: 'Music', loop: true },
+  'santa-bass-loop': { label: 'Santa Tracker · Bass Loop', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/5469_fc17cd99c39aba934722dda14b329f26_Bass_L1.mp3', bpm: 120, group: 'Bass', loop: true },
+  'santa-bass-loop-2': { label: 'Santa Tracker · Deep Bass Loop', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/5470_a82a213d001413af42aba3a0050bcbaa_Bass_L2.mp3', bpm: 120, group: 'Bass', loop: true },
+  'santa-drums-loop': { label: 'Santa Tracker · Drum Loop', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/5462_f7a34af9e36a8e137e228d01e8c6b520_Drums_L1.mp3', bpm: 120, group: 'Drums', loop: true },
+  'santa-drums-loop-2': { label: 'Santa Tracker · Big Drum Loop', src: 'https://raw.githubusercontent.com/google/santa-tracker-web/main/static/audio/5461_6cead2b520f9f16e7855e60d6891b368_Drums_L2.mp3', bpm: 120, group: 'Drums', loop: true },
 }
 
 export const ELF_COSTUME = 'elf'
