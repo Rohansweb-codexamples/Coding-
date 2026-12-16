@@ -2562,3 +2562,33 @@ a {
 .readonly-block__field{display:inline-block;margin:6px 10px 0 0;color:#d1dcf2;font-size:12px}
 .readonly-block__nested{margin:8px 0 0 12px;padding-left:10px;border-left:2px solid #53617d}.readonly-block__nested small{color:#aab9d5}
 @media(max-width:650px){.project-inspector__layout{grid-template-columns:1fr}.project-inspector__sprites{flex-direction:row;overflow:auto}.project-inspector__sprites button{white-space:nowrap}.share-header__actions{flex-wrap:wrap}}
+ 
+/* ---------------------------------------------------------------- music mixer */
+.music-mix-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.music-mix-toggle {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255,255,255,.055);
+  color: var(--muted);
+  padding: 7px 13px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.music-mix-toggle:hover {
+  border-color: rgba(62,224,139,.45);
+  color: var(--text);
+}
+.music-mix-toggle--on {
+  background: rgba(62,224,139,.16);
+  border-color: rgba(62,224,139,.55);
+  color: #8df5bc;
+}
