@@ -3,7 +3,7 @@
 // Every effect is synthesised with the Web Audio API, so the library needs no
 // audio files: the runtime can play a pop, a moo or a drum without a download.
 
-export const SOUND_GROUPS = ['Music', 'Effects', 'Animals', 'Drums']
+export const SOUND_GROUPS = ['Effects', 'Animals', 'Drums']
 
 let context = null
 
@@ -105,24 +105,6 @@ function noise(ctx, { dur = 0.3, gain = 0.25, at = 0, freq = 1200, q = 1, type =
   source.stop(at + dur)
 }
 
-
-function playMusic(ctx, at, chords, melody, wave = 'triangle') {
-  const beat = 0.5
-  for (let bar = 0; bar < 4; bar += 1) {
-    const root = chords[bar]
-    // Warm bass pulse and a soft chord on each bar.
-    tone(ctx, { type: 'sine', from: root / 2, to: root / 2, dur: 1.7, gain: 0.16, at: at + bar * 2 })
-    ;[root, root * 1.25, root * 1.5].forEach((note) =>
-      tone(ctx, { type: 'triangle', from: note, dur: 1.65, gain: 0.045, at: at + bar * 2 }),
-    )
-    for (let step = 0; step < 4; step += 1) {
-      const note = melody[(bar + step) % melody.length]
-      tone(ctx, { type: wave, from: note, to: note * (step === 3 ? 1.03 : 1), dur: 0.32, gain: 0.075, at: at + bar * 2 + step * beat })
-      if (step === 0 || step === 2) tone(ctx, { type: 'sine', from: 95, to: 42, dur: 0.16, gain: 0.13, at: at + bar * 2 + step * beat })
-      if (step === 1 || step === 3) noise(ctx, { dur: 0.055, gain: 0.035, at: at + bar * 2 + step * beat, freq: 6500, q: 0.5 })
-    }
-  }
-}
 
 export const SOUNDS = {
   // ---------------------------------------------------------------- effects
@@ -304,17 +286,6 @@ export const SOUNDS = {
       ;[0, 0.12, 0.24].forEach((offset) => noise(c, { dur: 0.09, gain: 0.18, at: t + offset, freq: 1300, q: 1.4 }))
     },
   },
-
-  // Original, browser-synthesised 8-second music loops. No external audio files
-  // or third-party recordings are required.
-  'music-sunrise': { label: 'Sunrise Pop', group: 'Music', dur: 8, play: (c, t) => playMusic(c, t, [261.63,329.63,392,523.25], [523.25,587.33,659.25,783.99], 'pop') },
-  'music-arcade': { label: 'Neon Arcade', group: 'Music', dur: 8, play: (c, t) => playMusic(c, t, [220,261.63,329.63,440], [880,659.25,783.99,587.33], 'square') },
-  'music-space': { label: 'Space Adventure', group: 'Music', dur: 8, play: (c, t) => playMusic(c, t, [174.61,220,261.63,349.23], [698.46,523.25,587.33,783.99], 'triangle') },
-  'music-tropical': { label: 'Tropical Bounce', group: 'Music', dur: 8, play: (c, t) => playMusic(c, t, [196,246.94,293.66,392], [587.33,783.99,698.46,880], 'sine') },
-  'music-mystery': { label: 'Mystery Quest', group: 'Music', dur: 8, play: (c, t) => playMusic(c, t, [146.83,174.61,220,293.66], [587.33,554.37,440,523.25], 'triangle') },
-  'music-lofi': { label: 'Lo-fi Study', group: 'Music', dur: 8, play: (c, t) => playMusic(c, t, [196,233.08,293.66,349.23], [392,466.16,523.25,466.16], 'sine') },
-  'music-disco': { label: 'Disco Lights', group: 'Music', dur: 8, play: (c, t) => playMusic(c, t, [130.81,164.81,196,261.63], [523.25,659.25,783.99,1046.5], 'sawtooth') },
-  'music-winter': { label: 'Winter Wonderland', group: 'Music', dur: 8, play: (c, t) => playMusic(c, t, [220,261.63,329.63,440], [659.25,783.99,880,783.99], 'sine') },
 
 }
 
