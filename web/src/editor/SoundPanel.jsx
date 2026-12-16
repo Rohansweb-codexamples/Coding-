@@ -78,7 +78,7 @@ export default function SoundPanel({ sprite, assets, onChange, onUpload }) {
                 <span className="asset-row__art asset-row__art--sound" aria-hidden="true" />
                 <span className="asset-row__body">
                   <strong>{soundLabel(id, assets)}</strong>
-                  <span>{SOUNDS[id] ? `${SOUNDS[id].dur.toFixed(1)}s effect` : TRACKS[id] ? `${TRACKS[id].bpm} bpm` : 'upload'}</span>
+                  <span>{SOUNDS[id] ? `${SOUNDS[id].group === 'Music' ? '8s soundtrack' : `${SOUNDS[id].dur.toFixed(1)}s effect`}` : TRACKS[id] ? `${TRACKS[id].bpm} bpm` : 'upload'}</span>
                 </span>
               </button>
               <button
