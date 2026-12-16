@@ -176,7 +176,7 @@ app.post('/api/projects', async (req, res, next) => {
     const now = new Date().toISOString()
     const name = String(req.body?.name || 'Untitled project').slice(0, 80)
     const project = {
-      id: randomUUID().replace(/-/g, '').slice(0, 20),
+      id: idOk(req.body?.id) ? req.body.id : randomUUID().replace(/-/g, '').slice(0, 20),
       name,
       blocks: req.body?.blocks ?? { blocks: { languageVersion: 0, blocks: [] } },
       sprites: Array.isArray(req.body?.sprites) ? req.body.sprites : [],
