@@ -88,10 +88,33 @@ export async function listProjects() {
     const remote = await request('/projects')
     const remoteList = Array.isArray(remote) ? remote : remote?.projects || []
     const merged = new Map(remoteList.map((project) => [project.id, project]))
+    // Migrate projects created locally while the server/database was unavailable.
+    // Keep their original IDs so existing editor and share links continue to work.
     for (const project of local) {
       const serverProject = merged.get(project.id)
       const localTime = new Date(project.localSavedAt || project.updatedAt || 0).getTime()
       const serverTime = new Date(serverProject?.updatedAt || 0).getTime()
+      if (!serverProject) {
+        try {
+          const uploaded = await request('/projects', {
+            method: 'POST',
+            body: JSON.stringify(project),
+          })
+          merged.set(uploaded.id, uploaded)
+          continue
+        } catch {
+          // Keep the browser copy visible if its upload fails.
+        }
+      } else if (localTime > serverTime) {
+        try {
+          await request(`/projects/${encodeURIComponent(project.id)}`, {
+            method: 'PUT',
+            body: JSON.stringify(project),
+          })
+        } catch {
+          // Keep the newer browser copy visible if syncing fails.
+        }
+      }
       if (!serverProject || localTime >= serverTime) merged.set(project.id, project)
     }
     return [...merged.values()].sort(
