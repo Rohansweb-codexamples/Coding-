@@ -19,6 +19,7 @@ const preview = (id, assets) => {
   if (!src) return
   const audio = new Audio(src)
   audio.volume = 0.7
+  audio.loop = Boolean(track?.loop)
   audio.play().catch(() => {})
 }
 
