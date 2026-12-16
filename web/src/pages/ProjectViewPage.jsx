@@ -6,12 +6,23 @@ import SpriteStage from '../editor/SpriteStage.jsx'
 import { programsFromState } from '../editor/compile.js'
 import { normalizeProject } from '../editor/model.js'
 
+function ReadOnlyBlock({ block }) {
+  if (!block) return null
+  return <div className="readonly-block">
+    <strong>{String(block.type || 'block').replace(/_/g, ' ')}</strong>
+    {Object.entries(block.fields || {}).map(([key, value]) => <span className="readonly-block__field" key={key}>{key}: {Array.isArray(value) ? value[0] : String(value)}</span>)}
+    {Object.entries(block.inputs || {}).map(([key, input]) => <div className="readonly-block__nested" key={key}><small>{key}</small>{input?.block && <ReadOnlyBlock block={input.block} />}{input?.shadow && <ReadOnlyBlock block={input.shadow} />}</div>)}
+    {block.next?.block && <ReadOnlyBlock block={block.next.block} />}
+  </div>
+}
 export default function ProjectViewPage() {
   const { id } = useParams()
   const [project, setProject] = useState(null)
   const [error, setError] = useState('')
   const [fullscreen, setFullscreen] = useState(false)
   const [visibleVariables, setVisibleVariables] = useState([])
+  const [showInside, setShowInside] = useState(false)
+  const [insideSpriteId, setInsideSpriteId] = useState('')
   const panelRef = useRef(null)
   const runtime = useMemo(() => new Runtime({ onError: (cause) => setError(cause?.message || String(cause)) }), [])
   const [snap, setSnap] = useState(() => runtime.snapshot())
@@ -24,6 +35,7 @@ export default function ProjectViewPage() {
       if (!alive) return
       const normalized = normalizeProject(data)
       setProject(normalized)
+      setInsideSpriteId(normalized.sprites[0]?.id || '')
       runtime.setAssets(normalized.assets || [])
       runtime.syncSprites(normalized.sprites, normalized.backdrop)
     }).catch((cause) => { if (alive) setError(cause.message || 'This project could not be loaded.') })
@@ -62,9 +74,19 @@ export default function ProjectViewPage() {
           <h1 className="share-title">{project?.name || 'Shared project'}</h1>
           <p className="share-subtitle">Elfcode Studio · Public view · Anyone with this link can play, but cannot edit</p>
         </div>
-        <Link to="/" className="btn btn--ghost">Elfcode Studio</Link>
+        <div className="share-header__actions"><button className="btn btn--ghost" type="button" onClick={() => setShowInside((value) => !value)}>{showInside ? "Back to project" : "View inside"}</button><Link to="/" className="btn btn--ghost">Elfcode Studio</Link></div>
       </header>
       {error && <div className="banner banner--error share-error">{error}</div>}
+      {showInside && project ? (
+        <section className="project-inspector">
+          <h2>Inside this project</h2>
+          <p>Explore the sprites and their code. This is read-only — you cannot edit the project here.</p>
+          <div className="project-inspector__layout">
+            <nav className="project-inspector__sprites">{project.sprites.map((sprite) => <button type="button" key={sprite.id} className={insideSpriteId === sprite.id ? "is-active" : ""} onClick={() => setInsideSpriteId(sprite.id)}>{sprite.name}</button>)}</nav>
+            <div className="project-inspector__code">{(() => { const sprite = project.sprites.find((item) => item.id === insideSpriteId) || project.sprites[0]; const blocks = sprite?.blocks?.blocks?.blocks || sprite?.blocks?.blocks || []; return <><h3>{sprite?.name} — code</h3>{blocks.length ? blocks.map((block, index) => <ReadOnlyBlock key={block.id || index} block={block} />) : <p>This sprite has no code blocks yet.</p>}</> })()}</div>
+          </div>
+        </section>
+      ) : (
       <section className="share-stage-panel" ref={panelRef}>
         <div className="share-controls">
           <button className="btn btn--primary" type="button" onClick={run} disabled={!project}>Run project</button>
@@ -92,6 +114,7 @@ export default function ProjectViewPage() {
           </div>
         )}
       </section>
+      )}
     </main>
   )
 }
