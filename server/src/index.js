@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 const PORT = Number(process.env.PORT || 8000)
 const DATA_DIR = process.env.DATA_DIR || '/tmp/elfcode-data'
 const PROJECTS_DIR = path.join(DATA_DIR, 'projects')
-const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\\/$/, '')
+const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/$/, '')
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
 const HAS_PERSISTENT_DB = Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY)
 const IS_VERCEL = Boolean(process.env.VERCEL)
