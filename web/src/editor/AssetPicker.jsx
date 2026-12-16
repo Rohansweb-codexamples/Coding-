@@ -1,12 +1,21 @@
 // Pickers for the built-in sprite, costume, backdrop and sound libraries.
 
+import { useState } from 'react'
 import { BACKDROPS, BACKDROP_GROUPS, SPRITES, SPRITE_GROUPS } from './sprites.js'
 import { SOUNDS, SOUND_GROUPS, isSynthSound, startSynth } from './sounds.js'
 import { TRACKS, spriteArtStyle, uploadsOf } from './assets.js'
 
 const spriteTileStyle = (id, assets) => spriteArtStyle(id, assets)
 
-function playPreview(id, assets) {
+let previewAudio = []
+
+function stopPreview() {
+  previewAudio.forEach((audio) => { audio.pause(); audio.currentTime = 0 })
+  previewAudio = []
+}
+
+function playPreview(id, assets, mix = { bass: true, drums: true }) {
+  stopPreview()
   if (isSynthSound(id)) {
     startSynth(id)
     return
@@ -16,11 +25,32 @@ function playPreview(id, assets) {
   const src = track ? track.src : asset ? asset.dataUrl : null
   if (!src) return
   const audio = new Audio(src)
-  audio.volume = 0.7
+  audio.volume = 0.78
+  audio.loop = Boolean(track?.loop)
+  audio.playbackRate = track?.group === 'Music' ? 1 : 1
+  previewAudio.push(audio)
   audio.play().catch(() => {})
+  if (track?.group === 'Music') {
+    const bpmRate = Math.max(0.75, Math.min(1.35, (track.bpm || 120) / 120))
+    const layers = [
+      mix.bass && 'santa-bass-loop',
+      mix.drums && 'santa-drums-loop',
+    ].filter(Boolean)
+    layers.forEach((layerId) => {
+      const layer = TRACKS[layerId]
+      if (!layer) return
+      const stem = new Audio(layer.src)
+      stem.loop = true
+      stem.volume = layer.group === 'Bass' ? 0.52 : 0.42
+      stem.playbackRate = bpmRate
+      previewAudio.push(stem)
+      stem.play().catch(() => {})
+    })
+  }
 }
 
 export default function AssetPicker({ mode, assets = [], activeIds = [], onPick, lead }) {
+  const [mix, setMix] = useState({ bass: true, drums: true })
   const isActive = (id) => activeIds.includes(id)
 
   if (mode === 'sprites' || mode === 'costumes') {
@@ -129,15 +159,21 @@ export default function AssetPicker({ mode, assets = [], activeIds = [], onPick,
       {lead && <p className="library__lead">{lead}</p>}
 
       <section className="library__group">
-        <h4>Music tracks</h4>
+        <h4>Try music</h4>
+        <p className="library__lead">Choose a full track. Bass and drums are mixed in while you preview it.</p>
+        <div className="music-mix-controls">
+          <button type="button" className={mix.bass ? 'music-mix-toggle music-mix-toggle--on' : 'music-mix-toggle'} onClick={() => setMix((value) => ({ ...value, bass: !value.bass }))}>Bass {mix.bass ? 'ON' : 'OFF'}</button>
+          <button type="button" className={mix.drums ? 'music-mix-toggle music-mix-toggle--on' : 'music-mix-toggle'} onClick={() => setMix((value) => ({ ...value, drums: !value.drums }))}>Drums {mix.drums ? 'ON' : 'OFF'}</button>
+          <button type="button" className="music-mix-toggle" onClick={stopPreview}>Stop preview</button>
+        </div>
         <ul className="sound-list">
-          {Object.entries(TRACKS).map(([id, track]) => (
+          {Object.entries(TRACKS).filter(([, track]) => track.group === 'Music').map(([id, track]) => (
             <li key={id}>
               <button
                 type="button"
                 className={isActive(id) ? 'sound-row sound-row--on' : 'sound-row'}
                 onClick={() => {
-                  playPreview(id, assets)
+                  playPreview(id, assets, mix)
                   onPick(id)
                 }}
               >
@@ -149,6 +185,23 @@ export default function AssetPicker({ mode, assets = [], activeIds = [], onPick,
           ))}
         </ul>
       </section>
+
+      {['Bass', 'Drums'].map((group) => (
+        <section key={group} className="library__group">
+          <h4>{group} loops</h4>
+          <ul className="sound-list">
+            {Object.entries(TRACKS).filter(([, track]) => track.group === group).map(([id, track]) => (
+              <li key={id}>
+                <button type="button" className={isActive(id) ? 'sound-row sound-row--on' : 'sound-row'} onClick={() => { playPreview(id, assets, { bass: false, drums: false }); onPick(id) }}>
+                  <span className="sound-row__play" aria-hidden="true" />
+                  <span className="sound-row__name">{track.label}</span>
+                  <span className="sound-row__meta">{track.bpm} bpm · loop</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
       {SOUND_GROUPS.map((group) => (
         <section key={group} className="library__group">
